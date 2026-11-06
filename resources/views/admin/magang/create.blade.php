@@ -91,15 +91,22 @@
                             required
                             class="w-full px-4 py-2.5 rounded-xl border {{ $errors->has('pembimbing_id') ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-sm text-slate-800 font-medium bg-white"
                         >
-                            <option value="" data-divisi-id="" data-divisi-nama="">-- Pilih Pembimbing --</option>
+                            <option value="" data-divisi-id="" data-divisi-nama="" data-bidang-nama="" data-magang-count="0">-- Pilih Pembimbing --</option>
                             @foreach ($pembimbing as $p)
+                                @php
+                                    $d = $p->divisi;
+                                    $parentNama = $d?->parent?->nama_divisi;
+                                    $mCount = $d ? $d->magang->where('status', 'aktif')->count() : 0;
+                                @endphp
                                 <option
                                     value="{{ $p->id }}"
                                     data-divisi-id="{{ $p->divisi_id ?? '' }}"
-                                    data-divisi-nama="{{ $p->divisi->nama_divisi ?? 'Belum Ditentukan' }}"
+                                    data-divisi-nama="{{ $d->nama_divisi ?? 'Belum Ditentukan' }}"
+                                    data-bidang-nama="{{ $parentNama ?? ($d ? 'Bidang Utama' : '-') }}"
+                                    data-magang-count="{{ $mCount }}"
                                     {{ old('pembimbing_id') == $p->id ? 'selected' : '' }}
                                 >
-                                    {{ $p->nama_lengkap }} — Unit: {{ $p->divisi->nama_divisi ?? 'Belum Ditentukan' }} (NIP: {{ $p->nip }})
+                                    {{ $p->nama_lengkap }} — Unit: {{ $d->nama_divisi ?? 'Belum Ditentukan' }} (Saat ini: {{ $mCount }} peserta magang)
                                 </option>
                             @endforeach
                         </select>
@@ -111,21 +118,34 @@
                     <!-- Input Tersembunyi Divisi (Otomatis Tersinkron) -->
                     <input type="hidden" name="divisi_id" id="divisi_id" value="{{ old('divisi_id') }}">
 
-                    <!-- Card Info Unit Penempatan Otomatis -->
-                    <div id="unit_preview_card" class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-blue-900 text-xs flex items-center justify-between">
-                        <div class="flex items-center gap-2.5">
-                            <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-                            </svg>
+                    <!-- Card Info Unit Penempatan Otomatis & Informasi Plotting -->
+                    <div id="unit_preview_card" class="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 text-blue-900 text-xs space-y-2">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                                </svg>
+                                <div>
+                                    <span class="font-bold text-slate-700">Unit / Seksi Penempatan:</span>
+                                    <span id="unit_preview_name" class="font-bold text-blue-900 ml-1">Pilih pembimbing untuk penempatan unit otomatis</span>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                                Otomatis Terhubung
+                            </span>
+                        </div>
+
+                        <div id="unit_preview_details" class="hidden pl-6 pt-1 border-t border-blue-200/60 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                             <div>
-                                <span class="font-bold">Unit / Seksi Penempatan:</span>
-                                <span id="unit_preview_name" class="font-semibold text-blue-800 ml-1">Pilih pembimbing untuk penempatan unit otomatis</span>
+                                <span class="text-slate-500">Bidang Induk:</span>
+                                <strong id="unit_preview_bidang" class="text-slate-800 ml-1">-</strong>
+                            </div>
+                            <div>
+                                <span class="text-slate-500">Beban Unit:</span>
+                                <strong id="unit_preview_count" class="text-emerald-700 ml-1">0 Peserta Aktif</strong>
                             </div>
                         </div>
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                            Otomatis Terhubung
-                        </span>
                     </div>
                 </div>
             </div>
@@ -282,15 +302,25 @@
             const selectedOption = pembimbingSelect.options[pembimbingSelect.selectedIndex];
             const divisiId = selectedOption ? selectedOption.getAttribute('data-divisi-id') : '';
             const divisiNama = selectedOption ? selectedOption.getAttribute('data-divisi-nama') : '';
+            const bidangNama = selectedOption ? selectedOption.getAttribute('data-bidang-nama') : '';
+            const magangCount = selectedOption ? selectedOption.getAttribute('data-magang-count') : '0';
+            const detailWrap = document.getElementById('unit_preview_details');
+            const bidangEl = document.getElementById('unit_preview_bidang');
+            const countEl = document.getElementById('unit_preview_count');
 
             if (divisiId && divisiNama) {
                 if (divisiInput) divisiInput.value = divisiId;
                 if (unitPreviewName) unitPreviewName.textContent = divisiNama;
+                if (bidangEl) bidangEl.textContent = bidangNama || '-';
+                if (countEl) countEl.textContent = magangCount + ' Peserta Aktif di unit ini';
+                if (detailWrap) detailWrap.classList.remove('hidden');
             } else if (pembimbingSelect.value) {
                 if (unitPreviewName) unitPreviewName.textContent = 'Pembimbing belum memiliki unit kerja';
+                if (detailWrap) detailWrap.classList.add('hidden');
             } else {
                 if (divisiInput) divisiInput.value = '';
                 if (unitPreviewName) unitPreviewName.textContent = 'Pilih pembimbing untuk penempatan unit otomatis';
+                if (detailWrap) detailWrap.classList.add('hidden');
             }
         }
 

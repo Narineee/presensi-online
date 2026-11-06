@@ -4,14 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class PengaturanController extends Controller
 {
     /**
      * Menampilkan halaman formulir pengaturan aplikasi dan identitas pimpinan dinas.
      */
-    public function index()
+    public function index(): View
     {
         $pengaturan = Pengaturan::getPengaturan();
 
@@ -21,7 +23,7 @@ class PengaturanController extends Controller
     /**
      * Memperbarui data pengaturan aplikasi dan identitas pimpinan dinas.
      */
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'nama_kepala_dinas' => 'required|string|max:150',
@@ -48,6 +50,6 @@ class PengaturanController extends Controller
         $pengaturan->update($validated);
 
         return redirect()->route('admin.pengaturan.index')
-            ->with('success', 'Pengaturan aplikasi dan data Ketua / Kepala Dinas berhasil disimpan!');
+            ->with('success', 'Pengaturan aplikasi berhasil disimpan!');
     }
 }

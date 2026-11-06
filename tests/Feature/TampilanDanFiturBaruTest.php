@@ -77,6 +77,29 @@ class TampilanDanFiturBaruTest extends TestCase
         $response->assertSee('2023001');
     }
 
+    public function test_pembimbing_dashboard_renders_notification_toggle_button(): void
+    {
+        $userPembimbing = Pengguna::create([
+            'username' => 'pem_toggle',
+            'password' => 'secret123',
+            'role' => 'pembimbing',
+            'is_active' => true,
+        ]);
+
+        Pembimbing::create([
+            'pengguna_id' => $userPembimbing->id,
+            'nip' => '198501012010011999',
+            'nama_lengkap' => 'Pembimbing Notif',
+        ]);
+
+        $response = $this->actingAs($userPembimbing)->get(route('pembimbing.dashboard'));
+        $response->assertStatus(200);
+        $response->assertSee('id="btn-toggle-push"', false);
+        $response->assertSee('id="push-icon-off"', false);
+        $response->assertSee('id="push-icon-on"', false);
+        $response->assertSee('webpush.js');
+    }
+
     public function test_pembimbing_aktivitas_validation_screen_shows_participant_information(): void
     {
         $divisi = Divisi::create([

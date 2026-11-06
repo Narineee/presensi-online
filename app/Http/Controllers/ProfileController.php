@@ -43,7 +43,8 @@ class ProfileController extends Controller
                 'jurusan' => 'required|string|max:100',
                 'no_hp' => 'required|string|max:20',
                 'foto' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-                'password' => ['nullable', 'string', 'min:6'],
+                'current_password' => ['nullable', 'required_with:password', 'current_password'],
+                'password' => ['nullable', 'string', 'min:6', 'required_with:current_password'],
             ], [
                 'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
                 'jenis_kelamin.in' => 'Pilihan jenis kelamin harus Laki-laki (L) atau Perempuan (P).',
@@ -52,7 +53,10 @@ class ProfileController extends Controller
                 'no_hp.required' => 'Nomor kontak / WhatsApp aktif wajib diisi.',
                 'foto.image' => 'File foto harus berupa format gambar valid (JPG/PNG).',
                 'foto.max' => 'Ukuran foto maksimal 2MB.',
-                'password.min' => 'Password baru minimal 6 karakter.',
+                'current_password.required_with' => 'Kata sandi saat ini wajib diisi jika ingin mengganti kata sandi.',
+                'current_password.current_password' => 'Kata sandi saat ini tidak cocok dengan data akun Anda.',
+                'password.min' => 'Kata sandi baru minimal 6 karakter.',
+                'password.required_with' => 'Kata sandi baru wajib diisi jika memasukkan kata sandi saat ini.',
             ]);
 
             $magang = $user->magang;
@@ -72,12 +76,28 @@ class ProfileController extends Controller
             }
 
             $magang->update($dataToUpdate);
+        } else {
+            if ($request->filled('password') || $request->filled('current_password')) {
+                $request->validate([
+                    'current_password' => ['required_with:password', 'current_password'],
+                    'password' => ['required_with:current_password', 'string', 'min:6'],
+                ], [
+                    'current_password.required_with' => 'Kata sandi saat ini wajib diisi jika ingin mengganti kata sandi.',
+                    'current_password.current_password' => 'Kata sandi saat ini tidak cocok dengan data akun Anda.',
+                    'password.min' => 'Kata sandi baru minimal 6 karakter.',
+                    'password.required_with' => 'Kata sandi baru wajib diisi jika memasukkan kata sandi saat ini.',
+                ]);
+            }
         }
 
+        $userUpdate = [];
+
         if ($request->filled('password')) {
-            $user->update([
-                'password' => Hash::make($request->password),
-            ]);
+            $userUpdate['password'] = Hash::make($request->password);
+        }
+
+        if (! empty($userUpdate)) {
+            $user->update($userUpdate);
         }
 
         return redirect()->route('profil.edit')->with('success', 'Profil Anda berhasil diperbarui!');

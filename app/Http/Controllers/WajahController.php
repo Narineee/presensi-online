@@ -14,8 +14,12 @@ class WajahController extends Controller
 
     public function create()
     {
-        $magang = Auth::user()->magang;
-        abort_unless($magang, 403);
+        $user = Auth::user();
+        if (! $user || $user->role !== 'magang' || ! $user->magang) {
+            abort(403, 'Akses khusus peserta magang.');
+        }
+
+        $magang = $user->magang;
 
         if ($magang->face_registered_at) {
             return redirect()->route('presensi.index');
@@ -26,8 +30,12 @@ class WajahController extends Controller
 
     public function store(Request $request, FaceVerificationService $face)
     {
-        $magang = Auth::user()->magang;
-        abort_unless($magang, 403);
+        $user = Auth::user();
+        if (! $user || $user->role !== 'magang' || ! $user->magang) {
+            abort(403, 'Akses khusus peserta magang.');
+        }
+
+        $magang = $user->magang;
 
         // Data wajah terkunci setelah tersimpan; hanya admin yang bisa mereset
         if ($magang->face_registered_at) {

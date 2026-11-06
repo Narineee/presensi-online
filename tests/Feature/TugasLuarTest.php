@@ -111,7 +111,7 @@ class TugasLuarTest extends TestCase
         $response->assertSee('modal-ajukan-tugas-luar');
     }
 
-    public function test_skenario_1_presensi_masuk_tugas_luar_bypasses_office_radius_and_creates_pending_pengajuan(): void
+    public function test_skenario_1_pengajuan_tugas_luar_sebelum_masuk_tidak_langsung_mencatat_presensi(): void
     {
         [$pembimbingUser, $pembimbing] = $this->createPembimbingWithUser();
         [$internUser, $intern] = $this->createInternWithPembimbing($pembimbing);
@@ -121,13 +121,10 @@ class TugasLuarTest extends TestCase
 
         $fileBukti = UploadedFile::fake()->create('surat_tugas.pdf', 500, 'application/pdf');
 
-        // Lokasi GPS berada 10 km dari kantor (-3.550000, 114.900000)
         $response = $this->actingAs($internUser)
-            ->post(route('presensi.masuk'), [
-                'mode_kerja' => 'tugas_luar',
-                'lokasi_masuk' => '-3.550000, 114.900000',
-                'foto_masuk' => $this->createValidBase64Image(),
-                'face_descriptor' => json_encode($this->fakeFaceDescriptor),
+            ->post(route('presensi.tugas-luar'), [
+                'tanggal_mulai' => $today,
+                'tanggal_selesai' => $today,
                 'tujuan' => 'Dinas Kominfo Provinsi Kalsel',
                 'keperluan' => 'Koordinasi integrasi API Presensi',
                 'waktu_mulai' => '08:30',
@@ -138,26 +135,162 @@ class TugasLuarTest extends TestCase
         $response->assertRedirect(route('presensi.index'));
         $response->assertSessionHas('success');
 
-        // Presensi tetap berstatus hadir dengan mode tugas_luar
-        $presensi = Presensi::where('pengguna_id', $internUser->id)->first();
-        $this->assertNotNull($presensi);
-        $this->assertEquals('tugas_luar', $presensi->mode_kerja);
-        $this->assertEquals('hadir', $presensi->status);
-        $this->assertEquals($today, Carbon::parse($presensi->tanggal)->toDateString());
+        // Presensi belum tercatat karena belum disetujui pembimbing
+        $this->assertDatabaseMissing('presensi', [
+            'pengguna_id' => $internUser->id,
+            'tanggal' => $today,
+        ]);
 
         // Pengajuan Tugas Luar tercatat dengan status_verifikasi menunggu
         $this->assertDatabaseHas('pengajuan_tugas_luar', [
-            'presensi_id' => $presensi->id,
             'pengguna_id' => $internUser->id,
             'magang_id' => $intern->id,
             'tujuan' => 'Dinas Kominfo Provinsi Kalsel',
             'status_verifikasi' => 'menunggu',
+            'presensi_id' => null,
         ]);
 
-        $pengajuan = PengajuanTugasLuar::where('presensi_id', $presensi->id)->first();
+        $pengajuan = PengajuanTugasLuar::where('pengguna_id', $internUser->id)->first();
         $this->assertNotNull($pengajuan);
         $this->assertNotNull($pengajuan->bukti);
-        Storage::disk('public')->assertExists($pengajuan->bukti);
+
+        // Halaman presensi magang masih mengizinkan presensi kehadiran dan menampilkan status menunggu
+        $indexResponse = $this->actingAs($internUser)->get(route('presensi.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Presensi Kehadiran');
+        $indexResponse->assertSee('menunggu verifikasi pembimbing');
+    }
+
+    public function test_pengajuan_tugas_luar_ditolak_tidak_mencatat_presensi_dan_magang_bisa_presensi(): void
+    {
+        [$pembimbingUser, $pembimbing] = $this->createPembimbingWithUser();
+        [$internUser, $intern] = $this->createInternWithPembimbing($pembimbing);
+
+        Carbon::setTestNow(Carbon::parse('2026-10-02 08:15:00', 'Asia/Makassar'));
+        $today = '2026-10-02';
+
+        // 1. Peserta ajukan TL tanpa presensi masuk
+        $this->actingAs($internUser)
+            ->post(route('presensi.tugas-luar'), [
+                'tanggal_mulai' => $today,
+                'tanggal_selesai' => $today,
+                'tujuan' => 'BPKAD',
+                'keperluan' => 'Rapat',
+                'waktu_mulai' => '08:30',
+                'waktu_selesai' => '16:00',
+            ]);
+
+        $tl = PengajuanTugasLuar::where('pengguna_id', $internUser->id)->first();
+        $this->assertNotNull($tl);
+
+        // 2. Pembimbing menolak pengajuan
+        $tolakRes = $this->actingAs($pembimbingUser)
+            ->post(route('pembimbing.tugas-luar.validasi', $tl->id), [
+                'status_verifikasi' => 'ditolak',
+                'catatan_pembimbing' => 'Tidak valid',
+            ]);
+        $tolakRes->assertRedirect();
+
+        // 3. Presensi tidak ada di database
+        $this->assertDatabaseMissing('presensi', [
+            'pengguna_id' => $internUser->id,
+            'tanggal' => $today,
+        ]);
+
+        // 4. Magang melihat pemberitahuan ditolak dan tombol Presensi Kehadiran tetap aktif
+        $indexResponse = $this->actingAs($internUser)->get(route('presensi.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Pengajuan Tugas Luar Ditolak');
+        $indexResponse->assertSee('Presensi Kehadiran');
+    }
+
+    public function test_pengajuan_tugas_luar_disetujui_otomatis_mencatat_presensi(): void
+    {
+        [$pembimbingUser, $pembimbing] = $this->createPembimbingWithUser();
+        [$internUser, $intern] = $this->createInternWithPembimbing($pembimbing);
+
+        Carbon::setTestNow(Carbon::parse('2026-10-02 08:15:00', 'Asia/Makassar'));
+        $today = '2026-10-02';
+
+        // 1. Peserta ajukan TL
+        $this->actingAs($internUser)
+            ->post(route('presensi.tugas-luar'), [
+                'tanggal_mulai' => $today,
+                'tanggal_selesai' => $today,
+                'tujuan' => 'Kantor Gubernur',
+                'keperluan' => 'Audiensi',
+                'waktu_mulai' => '08:30',
+                'waktu_selesai' => '16:00',
+            ]);
+
+        $tl = PengajuanTugasLuar::where('pengguna_id', $internUser->id)->first();
+
+        // 2. Pembimbing menyetujui
+        $setujuiRes = $this->actingAs($pembimbingUser)
+            ->post(route('pembimbing.tugas-luar.validasi', $tl->id), [
+                'status_verifikasi' => 'disetujui',
+                'catatan_pembimbing' => 'Disetujui',
+            ]);
+        $setujuiRes->assertRedirect();
+
+        // 3. Presensi tercatat hadir dengan mode tugas_luar
+        $presensi = Presensi::where('pengguna_id', $internUser->id)->whereDate('tanggal', $today)->first();
+        $this->assertNotNull($presensi);
+        $this->assertEquals('hadir', $presensi->status);
+        $this->assertEquals('tugas_luar', $presensi->mode_kerja);
+        $this->assertEquals('08:30:00', $presensi->jam_masuk);
+        $this->assertEquals('16:00:00', $presensi->jam_keluar);
+        $this->assertTrue($presensi->is_tugas_luar);
+    }
+
+    public function test_penolakan_tugas_luar_setelah_absen_masuk_mempertahankan_jam_masuk_dan_bisa_pulang(): void
+    {
+        [$pembimbingUser, $pembimbing] = $this->createPembimbingWithUser();
+        [$internUser, $intern] = $this->createInternWithPembimbing($pembimbing);
+
+        Carbon::setTestNow(Carbon::parse('2026-10-02 07:45:00', 'Asia/Makassar'));
+        $today = '2026-10-02';
+
+        // 1. Peserta absen masuk nyata (dengan selfie dan lokasi)
+        $presensi = Presensi::create([
+            'pengguna_id' => $internUser->id,
+            'tanggal' => $today,
+            'jam_masuk' => '07:45:00',
+            'mode_kerja' => 'onsite',
+            'status' => 'hadir',
+            'foto_masuk' => 'presensi/masuk/foto.jpg',
+            'lokasi_masuk' => '-3.4893886, 114.8252584',
+            'face_distance_masuk' => 0.1,
+            'keterangan' => 'Tepat waktu',
+        ]);
+
+        // 2. Peserta ajukan TL di siang hari
+        Carbon::setTestNow(Carbon::parse('2026-10-02 10:00:00', 'Asia/Makassar'));
+        $this->actingAs($internUser)
+            ->post(route('presensi.tugas-luar'), [
+                'tanggal_mulai' => $today,
+                'tanggal_selesai' => $today,
+                'tujuan' => 'Kejaksaan',
+                'keperluan' => 'Pemeriksaan',
+                'waktu_mulai' => '10:30',
+                'waktu_selesai' => '14:30',
+            ]);
+
+        $tl = PengajuanTugasLuar::where('pengguna_id', $internUser->id)->first();
+
+        // 3. Pembimbing menolak pengajuan TL
+        $this->actingAs($pembimbingUser)
+            ->post(route('pembimbing.tugas-luar.validasi', $tl->id), [
+                'status_verifikasi' => 'ditolak',
+                'catatan_pembimbing' => 'Tidak diizinkan keluar',
+            ]);
+
+        // 4. Presensi masuk awal tetap utuh, mode kerja onsite, dan jam keluar tetap null (bisa presensi pulang nanti)
+        $presensi->refresh();
+        $this->assertEquals('07:45:00', $presensi->jam_masuk);
+        $this->assertEquals('onsite', $presensi->mode_kerja);
+        $this->assertNull($presensi->jam_keluar);
+        $this->assertFalse($presensi->is_tugas_luar);
     }
 
     public function test_skenario_2_pengajuan_tugas_luar_after_onsite_presensi_retains_original_checkin_time(): void

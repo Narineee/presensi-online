@@ -125,56 +125,6 @@
                 </div>
             </div>
 
-            <!-- Section 3: Titik Lokasi Kantor & Radius Presensi (Opsional) -->
-            <div>
-                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-100">
-                    3. Pengaturan Lokasi Presensi (Opsional)
-                </h3>
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label for="latitude" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Latitude
-                        </label>
-                        <input
-                            type="text"
-                            name="latitude"
-                            id="latitude"
-                            value="{{ old('latitude') }}"
-                            placeholder="-3.4893886"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-sm text-slate-800 font-mono"
-                        >
-                    </div>
-
-                    <div>
-                        <label for="longitude" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Longitude
-                        </label>
-                        <input
-                            type="text"
-                            name="longitude"
-                            id="longitude"
-                            value="{{ old('longitude') }}"
-                            placeholder="114.8252584"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-sm text-slate-800 font-mono"
-                        >
-                    </div>
-
-                    <div>
-                        <label for="radius_meter" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Radius (Meter)
-                        </label>
-                        <input
-                            type="number"
-                            name="radius_meter"
-                            id="radius_meter"
-                            value="{{ old('radius_meter', 40) }}"
-                            placeholder="40"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-sm text-slate-800 font-medium"
-                        >
-                    </div>
-                </div>
-            </div>
-
             <!-- Tombol Aksi -->
             <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <a href="{{ route('admin.divisi.index') }}" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-semibold transition">

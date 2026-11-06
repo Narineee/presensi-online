@@ -124,6 +124,22 @@ class Magang extends Model
         return $this->belongsTo(Divisi::class, 'divisi_id');
     }
 
+    /**
+     * Bidang induk tempat penempatan magang (jika divisi adalah seksi, ambil parent-nya).
+     */
+    public function getBidangIndukAttribute(): ?Divisi
+    {
+        return $this->divisi?->bidang_induk;
+    }
+
+    /**
+     * Nama bidang tingkat utama tempat magang ditempatkan.
+     */
+    public function getNamaBidangIndukAttribute(): string
+    {
+        return $this->divisi?->nama_bidang ?? '-';
+    }
+
     // Relasi ke penilaian akhir masa magang (tunggal / latest untuk kemudahan query & backward-compat)
     public function penilaian()
     {

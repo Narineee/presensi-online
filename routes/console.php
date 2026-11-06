@@ -15,3 +15,8 @@ Schedule::command('app:sync-hari-libur --all')
 Schedule::command('magang:sync-periode')
     ->daily()
     ->withoutOverlapping();
+
+Schedule::command('presensi:kirim-pengingat')
+    ->weekdays()
+    ->at('07:30')
+    ->withoutOverlapping();

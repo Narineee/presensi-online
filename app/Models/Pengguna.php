@@ -60,4 +60,9 @@ class Pengguna extends Authenticatable
     {
         return $this->hasMany(PengajuanTugasLuar::class);
     }
+
+    public function pushSubscriptions()
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
 }

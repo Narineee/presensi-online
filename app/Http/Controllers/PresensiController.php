@@ -14,12 +14,14 @@ use App\Models\Presensi;
 use App\Services\FaceVerificationService;
 use App\Services\PdfService;
 use App\Services\PresensiScoreService;
+use App\Services\WebPushService;
 use App\Support\StoresBase64Image;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class PresensiController extends Controller
 {
@@ -50,7 +52,13 @@ class PresensiController extends Controller
 
         // Ambil data pengajuan tugas luar hari ini jika ada
         $todayTugasLuar = PengajuanTugasLuar::where('pengguna_id', $user->id)
-            ->whereDate('tanggal', $today)
+            ->where(function ($q) use ($today) {
+                $q->whereDate('tanggal', $today)
+                    ->orWhere(function ($sq) use ($today) {
+                        $sq->whereDate('tanggal_mulai', '<=', $today)
+                            ->whereDate('tanggal_selesai', '>=', $today);
+                    });
+            })
             ->latest()
             ->first();
 
@@ -244,7 +252,7 @@ class PresensiController extends Controller
         }
 
         $rules = [
-            'mode_kerja' => 'required|in:onsite,wfh,tugas_luar',
+            'mode_kerja' => 'required|in:onsite,wfh',
             'lokasi_masuk' => 'required|string',
             'foto_masuk' => 'required|string',
             'face_descriptor' => 'required|string',
@@ -252,51 +260,19 @@ class PresensiController extends Controller
         ];
 
         $messages = [
-            'mode_kerja.required' => 'Pilih mode kerja (Onsite, WFH, atau Tugas Luar).',
+            'mode_kerja.required' => 'Pilih mode kerja (Onsite atau WFH).',
+            'mode_kerja.in' => 'Pilihan mode kerja tidak valid.',
             'lokasi_masuk.required' => 'Titik lokasi GPS wajib terdeteksi. Silakan izinkan akses lokasi di browser Anda.',
             'foto_masuk.required' => 'Foto selfie wajib diambil.',
             'face_descriptor.required' => 'Verifikasi wajah belum selesai. Silakan ulangi.',
             'keterangan.max' => 'Keterangan maksimal 255 karakter.',
         ];
 
-        if ($request->mode_kerja === 'tugas_luar') {
-            $isLegacyTimeSent = $request->filled('waktu_mulai');
-            $rules['tujuan'] = 'required|string|max:255';
-            $rules['keperluan'] = 'required|string';
-            $rules['tanggal_selesai'] = $isLegacyTimeSent ? 'nullable|date' : 'required|date';
-            $rules['tanggal_mulai'] = $isLegacyTimeSent ? 'nullable|date|before_or_equal:tanggal_selesai' : 'required|date|before_or_equal:tanggal_selesai';
-            $rules['waktu_mulai'] = 'nullable|string';
-            $rules['waktu_selesai'] = 'nullable|string';
-            $rules['bukti_tugas_luar'] = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
-
-            $messages['tujuan.required'] = 'Tujuan/lokasi tugas luar wajib diisi.';
-            $messages['keperluan.required'] = 'Keperluan/kegiatan tugas luar wajib diisi.';
-            $messages['tanggal_selesai.required'] = 'Tanggal selesai penugasan wajib diisi.';
-            $messages['tanggal_mulai.required'] = 'Tanggal mulai penugasan wajib diisi.';
-            $messages['tanggal_mulai.before_or_equal'] = 'Tanggal mulai tidak boleh melewati tanggal selesai.';
-            $messages['bukti_tugas_luar.mimes'] = 'Bukti tugas luar harus berformat PDF, JPG, JPEG, atau PNG.';
-            $messages['bukti_tugas_luar.max'] = 'Ukuran file bukti tugas luar maksimal 5MB.';
-        }
-
         $request->validate($rules, $messages);
 
-        $inputAman = $request->except(['foto_masuk', 'face_descriptor', 'bukti_tugas_luar']);
+        $inputAman = $request->except(['foto_masuk', 'face_descriptor']);
 
-        if ($request->mode_kerja === 'tugas_luar') {
-            $tanggalSelesai = $request->input('tanggal_selesai', $today);
-            $tanggalMulai = $request->input('tanggal_mulai', $tanggalSelesai);
-            $minTanggalSelesai = HariLibur::getBatasMundurHariKerja(3)->toDateString();
-
-            if ($tanggalSelesai < $minTanggalSelesai) {
-                return redirect()->back()->withInput($inputAman)->with('error', 'Tanggal selesai tugas luar maksimal 3 hari kerja ke belakang.');
-            }
-
-            if ($tanggalMulai > $tanggalSelesai) {
-                return redirect()->back()->withInput($inputAman)->with('error', 'Tanggal mulai penugasan tidak boleh melewati tanggal selesai.');
-            }
-        }
-
-        // Onsite: cek radius kantor (Jika Tugas Luar atau WFH, radius tidak dicek)
+        // Onsite: cek radius kantor (Jika WFH, radius tidak dicek)
         $officeLocation = $this->getOfficeLocation($user);
         if ($request->mode_kerja === 'onsite') {
             $coords = explode(',', $request->lokasi_masuk);
@@ -320,19 +296,13 @@ class PresensiController extends Controller
             return redirect()->back()->withInput($inputAman)->with('error', $face['error']);
         }
 
-        // Simpan foto; batalkan presensi jika foto gagal tersimpan
+        // Simpan foto ke private storage; batalkan presensi jika foto gagal tersimpan
         $fotoPath = str_starts_with($request->foto_masuk, 'data:image')
-            ? $this->compressAndStoreImage($request->foto_masuk, 'presensi/masuk', 'masuk_'.$user->id.'_'.date('Ymd_His'))
+            ? $this->compressAndStoreImage($request->foto_masuk, 'presensi/masuk', 'masuk_'.$user->id.'_'.date('Ymd_His'), 'local')
             : null;
 
         if (! $fotoPath) {
             return redirect()->back()->withInput($inputAman)->with('error', 'Foto presensi gagal disimpan. Silakan ulangi verifikasi wajah.');
-        }
-
-        // Simpan bukti tugas luar jika diunggah
-        $buktiPath = null;
-        if ($request->hasFile('bukti_tugas_luar')) {
-            $buktiPath = $request->file('bukti_tugas_luar')->store('tugas_luar', 'public');
         }
 
         // Hitung keterlambatan (batas 08.00 WITA)
@@ -350,11 +320,6 @@ class PresensiController extends Controller
             $keteranganTambahan = $keteranganTambahan ? $keteranganTambahan.' '.$infoTerlambat : $infoTerlambat;
         }
 
-        if ($request->mode_kerja === 'tugas_luar') {
-            $ketTL = 'Tugas Luar: '.$request->tujuan;
-            $keteranganTambahan = $keteranganTambahan ? $ketTL.' | '.$keteranganTambahan : $ketTL;
-        }
-
         $presensi = Presensi::updateOrCreate(
             ['pengguna_id' => $user->id, 'tanggal' => $today],
             [
@@ -368,34 +333,9 @@ class PresensiController extends Controller
             ]
         );
 
-        // Jika mode kerja Tugas Luar (Skenario 1), buat record pengajuan tugas luar
-        if ($request->mode_kerja === 'tugas_luar') {
-            $tanggalSelesai = $request->input('tanggal_selesai', $today);
-            $tanggalMulai = $request->input('tanggal_mulai', $tanggalSelesai);
-
-            PengajuanTugasLuar::create([
-                'presensi_id' => $presensi->id,
-                'pengguna_id' => $user->id,
-                'magang_id' => $user->magang?->id,
-                'tanggal' => $today,
-                'tanggal_mulai' => $tanggalMulai,
-                'tanggal_selesai' => $tanggalSelesai,
-                'tujuan' => $request->tujuan,
-                'keperluan' => $request->keperluan,
-                'waktu_mulai' => $request->waktu_mulai ?: $jamMasukStr,
-                'waktu_selesai' => $request->waktu_selesai ?: '16:00:00',
-                'bukti' => $buktiPath,
-                'status_verifikasi' => 'menunggu',
-            ]);
-        }
-
-        if ($request->mode_kerja === 'tugas_luar') {
-            $pesanSukses = 'Presensi masuk Tugas Luar berhasil dicatat pukul '.$jamMasukStr.' WITA dan sedang menunggu verifikasi pembimbing.';
-        } else {
-            $pesanSukses = 'Presensi masuk berhasil dicatat pukul '.$jamMasukStr.' WITA.';
-            if ($menitTerlambat > 0) {
-                $pesanSukses .= " Tercatat terlambat {$menitTerlambat} menit dari batas 08.00 WITA.";
-            }
+        $pesanSukses = 'Presensi masuk berhasil dicatat pukul '.$jamMasukStr.' WITA.';
+        if ($menitTerlambat > 0) {
+            $pesanSukses .= " Tercatat terlambat {$menitTerlambat} menit dari batas 08.00 WITA.";
         }
 
         return redirect()->route('presensi.index')->with('success', $pesanSukses);
@@ -455,7 +395,7 @@ class PresensiController extends Controller
 
         $buktiPath = null;
         if ($request->hasFile('bukti_tugas_luar')) {
-            $buktiPath = $request->file('bukti_tugas_luar')->store('tugas_luar', 'public');
+            $buktiPath = $request->file('bukti_tugas_luar')->store('tugas_luar', 'local');
         }
 
         $waktuMulai = $request->waktu_mulai ?: $nowTimeStr;
@@ -469,38 +409,11 @@ class PresensiController extends Controller
                 ->whereDate('tanggal', $today)
                 ->first();
 
-            if (! $todayPresensi) {
-                $todayPresensi = Presensi::create([
-                    'pengguna_id' => $user->id,
-                    'tanggal' => $today,
-                    'jam_masuk' => $nowTimeStr,
-                    'status' => 'hadir',
-                    'mode_kerja' => 'tugas_luar',
-                    'keterangan' => 'Tugas Luar: '.$request->tujuan,
-                ]);
-            } elseif (! $todayPresensi->jam_masuk) {
-                $todayPresensi->update([
-                    'jam_masuk' => $nowTimeStr,
-                    'status' => 'hadir',
-                    'mode_kerja' => 'tugas_luar',
-                ]);
-            }
-
-            // Jika peserta sudah absen masuk pagi dan waktu mulai TL berbeda, waktu keluar kantor dicatat waktu pengajuan/mulai TL
-            if ($todayPresensi->jam_masuk && $todayPresensi->jam_masuk !== $waktuMulai) {
-                $todayPresensi->update([
-                    'jam_keluar' => $waktuMulai,
-                ]);
-            } elseif (! $todayPresensi->jam_keluar) {
-                $todayPresensi->update([
-                    'jam_keluar' => $waktuSelesai,
-                    'mode_kerja' => 'tugas_luar',
-                ]);
-            }
-
-            $presensiId = $todayPresensi->id;
+            // Jangan buat atau ubah presensi sebelum disetujui pembimbing.
+            // Jika peserta sudah absen masuk pagi secara normal, simpan referensi presensi_id.
+            $presensiId = $todayPresensi?->id;
         } else {
-            // Jika TL diajukan untuk kemarin atau besok, jangan sentuh presensi hari ini
+            // Jika TL diajukan untuk tanggal lain, hubungkan jika record presensi tanggal tsb sudah ada
             $targetPresensi = Presensi::where('pengguna_id', $user->id)
                 ->whereDate('tanggal', $tanggalSelesai)
                 ->first();
@@ -508,7 +421,7 @@ class PresensiController extends Controller
             $presensiId = $targetPresensi?->id;
         }
 
-        PengajuanTugasLuar::create([
+        $tl = PengajuanTugasLuar::create([
             'presensi_id' => $presensiId,
             'pengguna_id' => $user->id,
             'magang_id' => $user->magang?->id,
@@ -522,6 +435,32 @@ class PresensiController extends Controller
             'bukti' => $buktiPath,
             'status_verifikasi' => 'menunggu',
         ]);
+
+        // Notifikasi Web Push ke Pembimbing atas Pengajuan Tugas Luar Baru
+        try {
+            $webPush = app(WebPushService::class);
+            if ($webPush->isConfigured()) {
+                $magang = $user->magang;
+                $namaMagang = $magang->nama_lengkap ?? $user->username;
+
+                if ($magang) {
+                    $pembimbings = $magang->getSemuaPembimbing();
+                    if ($pembimbings->isEmpty() && $magang->pembimbing) {
+                        $pembimbings = collect([$magang->pembimbing]);
+                    }
+                    foreach ($pembimbings as $pembimbing) {
+                        $webPush->notifyPembimbing(
+                            $pembimbing,
+                            '🚗 Pengajuan Tugas Luar Baru',
+                            "{$namaMagang} mengajukan tugas luar ke {$request->tujuan}",
+                            route('pembimbing.tugas-luar.index')
+                        );
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Gagal kirim Web Push tugas luar baru: '.$e->getMessage());
+        }
 
         return redirect()->route('presensi.index')->with('success', 'Pengajuan Tugas Luar berhasil dikirim dan menunggu verifikasi pembimbing.');
     }
@@ -627,9 +566,9 @@ class PresensiController extends Controller
             return redirect()->back()->withInput($inputAman)->with('error', $face['error']);
         }
 
-        // Simpan foto
+        // Simpan foto ke private storage
         $fotoPath = str_starts_with($request->foto_keluar, 'data:image')
-            ? $this->compressAndStoreImage($request->foto_keluar, 'presensi/keluar', 'keluar_'.$user->id.'_'.date('Ymd_His'))
+            ? $this->compressAndStoreImage($request->foto_keluar, 'presensi/keluar', 'keluar_'.$user->id.'_'.date('Ymd_His'), 'local')
             : null;
 
         if (! $fotoPath) {

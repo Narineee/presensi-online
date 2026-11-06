@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\PengajuanIzin;
 use App\Models\PengajuanTugasLuar;
+use App\Services\WebPushService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class PengajuanIzinController extends Controller
 {
@@ -96,13 +100,13 @@ class PengajuanIzinController extends Controller
             'bukti_file.max' => 'Ukuran file bukti maksimal 2MB.',
         ]);
 
-        // Upload berkas bukti (misal: surat dokter)
+        // Upload berkas bukti (misal: surat dokter) ke private storage
         $buktiPath = null;
         if ($request->hasFile('bukti_file')) {
-            $buktiPath = $request->file('bukti_file')->store('bukti-izin', 'public');
+            $buktiPath = $request->file('bukti_file')->store('bukti-izin', 'local');
         }
 
-        PengajuanIzin::create([
+        $izin = PengajuanIzin::create([
             'pengguna_id' => Auth::id(),
             'jenis_izin' => $request->jenis_izin,
             'tanggal_mulai' => $request->tanggal_mulai,
@@ -111,6 +115,36 @@ class PengajuanIzinController extends Controller
             'bukti_file' => $buktiPath,
             'status_approval' => 'pending',
         ]);
+
+        // Notifikasi Web Push ke Pembimbing atas Pengajuan Izin Baru
+        try {
+            $webPush = app(WebPushService::class);
+            if ($webPush->isConfigured()) {
+                $user = Auth::user();
+                $magang = $user->magang;
+                $namaMagang = $magang->nama_lengkap ?? $user->username;
+                $jenis = ucfirst($izin->jenis_izin);
+                $tglMulai = Carbon::parse($izin->tanggal_mulai)->translatedFormat('d M Y');
+                $tglSelesai = Carbon::parse($izin->tanggal_selesai)->translatedFormat('d M Y');
+
+                if ($magang) {
+                    $pembimbings = $magang->getSemuaPembimbing();
+                    if ($pembimbings->isEmpty() && $magang->pembimbing) {
+                        $pembimbings = collect([$magang->pembimbing]);
+                    }
+                    foreach ($pembimbings as $pembimbing) {
+                        $webPush->notifyPembimbing(
+                            $pembimbing,
+                            "📩 Pengajuan {$jenis} Baru",
+                            "{$namaMagang} mengajukan {$jenis} periode {$tglMulai} s/d {$tglSelesai}",
+                            route('pembimbing.izin.index')
+                        );
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Gagal kirim Web Push pengajuan izin baru: '.$e->getMessage());
+        }
 
         return redirect()->route('izin.index')
             ->with('success', 'Permohonan izin/sakit berhasil diajukan dan menunggu persetujuan pembimbing.');
@@ -181,11 +215,12 @@ class PengajuanIzinController extends Controller
 
         $buktiPath = $izin->bukti_file;
         if ($request->hasFile('bukti_file')) {
-            // Hapus file lama jika ada
+            // Hapus file lama jika ada (dari storage privat dan legacy public)
             if ($izin->bukti_file) {
+                Storage::disk('local')->delete($izin->bukti_file);
                 Storage::disk('public')->delete($izin->bukti_file);
             }
-            $buktiPath = $request->file('bukti_file')->store('bukti-izin', 'public');
+            $buktiPath = $request->file('bukti_file')->store('bukti-izin', 'local');
         }
 
         $izin->update([
@@ -215,6 +250,7 @@ class PengajuanIzinController extends Controller
 
         // Hapus file lampiran jika ada
         if ($izin->bukti_file) {
+            Storage::disk('local')->delete($izin->bukti_file);
             Storage::disk('public')->delete($izin->bukti_file);
         }
 

@@ -116,4 +116,21 @@ class EditProfilDanAvatarDashboardTest extends TestCase
         $dashboardResponse->assertStatus(200);
         $dashboardResponse->assertSee($this->magang->foto_url);
     }
+
+    public function test_tombol_notifikasi_dipindahkan_ke_samping_foto_di_dashboard_presensi(): void
+    {
+        // 1. Pada halaman edit profil, card notifikasi sudah tidak ada
+        $profilResponse = $this->actingAs($this->userMagang)->get(route('profil.edit'));
+        $profilResponse->assertStatus(200);
+        $profilResponse->assertDontSee('id="web-push-card"', false);
+        $profilResponse->assertDontSee('NOTIFIKASI WEB (PUSH BROWSER)');
+
+        // 2. Pada halaman dashboard presensi, tombol notifikasi lonceng ada di samping foto
+        $dashboardResponse = $this->actingAs($this->userMagang)->get(route('presensi.index'));
+        $dashboardResponse->assertStatus(200);
+        $dashboardResponse->assertSee('id="btn-toggle-push"', false);
+        $dashboardResponse->assertSee('id="push-icon-off"', false);
+        $dashboardResponse->assertSee('id="push-icon-on"', false);
+        $dashboardResponse->assertSee('webpush.js');
+    }
 }

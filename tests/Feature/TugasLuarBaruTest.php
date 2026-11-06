@@ -100,7 +100,7 @@ class TugasLuarBaruTest extends TestCase
         [$pembimbingUser, $pembimbing] = $this->createPembimbingWithUser('pem_ui');
         [$internUser, $intern] = $this->createInternWithPembimbing($pembimbing, 'Peserta UI', 'magang_ui');
 
-        $response = $this->actingAs($internUser)->get(route('presensi.masuk.form'));
+        $response = $this->actingAs($internUser)->get(route('presensi.index'));
 
         $response->assertStatus(200);
         $response->assertSee('name="tanggal_selesai"', false);

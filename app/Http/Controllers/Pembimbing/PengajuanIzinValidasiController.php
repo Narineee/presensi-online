@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Pembimbing;
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanIzin;
 use App\Models\Presensi;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class PengajuanIzinValidasiController extends Controller
 {
@@ -155,6 +158,31 @@ class PengajuanIzinValidasiController extends Controller
                 );
                 $current->addDay();
             }
+        }
+
+        // Notifikasi Web Push ke Magang atas Keputusan Validasi Izin
+        try {
+            $webPush = app(WebPushService::class);
+            if ($webPush->isConfigured()) {
+                $statusText = ($request->status_approval === 'disetujui') ? 'DISETUJUI ✅' : 'DITOLAK ❌';
+                $jenis = ucfirst($izin->jenis_izin);
+                $tglMulai = Carbon::parse($izin->tanggal_mulai)->translatedFormat('d M Y');
+                $tglSelesai = Carbon::parse($izin->tanggal_selesai)->translatedFormat('d M Y');
+
+                $body = "Permohonan {$jenis} ({$tglMulai} s/d {$tglSelesai}) telah: {$statusText}";
+                if ($request->status_approval === 'ditolak' && ! empty($request->catatan_penolakan)) {
+                    $body .= ". Catatan: {$request->catatan_penolakan}";
+                }
+
+                $webPush->notifyUser(
+                    $izin->pengguna,
+                    "🔔 Status Pengajuan {$jenis}",
+                    $body,
+                    route('izin.index')
+                );
+            }
+        } catch (Throwable $e) {
+            Log::warning('Gagal kirim Web Push validasi izin: '.$e->getMessage());
         }
 
         $pesan = ($request->status_approval === 'disetujui')

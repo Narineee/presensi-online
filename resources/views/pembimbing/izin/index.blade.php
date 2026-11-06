@@ -110,9 +110,7 @@
             $buktiUrl = $item->bukti_file_url;
             $buktiNama = $item->bukti_file ? basename($item->bukti_file) : '';
             $buktiExt = $item->bukti_file ? strtoupper(pathinfo($item->bukti_file, PATHINFO_EXTENSION)) : '';
-            $buktiSize = ($item->bukti_file && \Illuminate\Support\Facades\Storage::disk('public')->exists($item->bukti_file))
-                ? round(\Illuminate\Support\Facades\Storage::disk('public')->size($item->bukti_file) / 1024).' KB'
-                : null;
+            $buktiSize = $item->bukti_file_size;
             $buktiInfo = trim(($buktiExt ?: 'DOKUMEN').($buktiSize ? ' · '.$buktiSize : ''));
         @endphp
         <li x-data="{ open: {{ $loop->first ? 'true' : 'false' }}, alasan: '', err: false }" class="rounded-2xl border border-brand/30 bg-white p-4">
@@ -187,9 +185,7 @@
             $buktiUrl = $item->bukti_file_url;
             $buktiNama = $item->bukti_file ? basename($item->bukti_file) : '';
             $buktiExt = $item->bukti_file ? strtoupper(pathinfo($item->bukti_file, PATHINFO_EXTENSION)) : '';
-            $buktiSize = ($item->bukti_file && \Illuminate\Support\Facades\Storage::disk('public')->exists($item->bukti_file))
-                ? round(\Illuminate\Support\Facades\Storage::disk('public')->size($item->bukti_file) / 1024).' KB'
-                : null;
+            $buktiSize = $item->bukti_file_size;
             $buktiInfo = trim(($buktiExt ?: 'DOKUMEN').($buktiSize ? ' · '.$buktiSize : ''));
         @endphp
         <li class="rounded-2xl border border-brand/30 bg-white p-4">

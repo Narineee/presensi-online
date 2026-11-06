@@ -177,17 +177,39 @@
                     </select>
                 </div>
 
-                {{-- Field Tambahan: Ganti Password Opsional --}}
-                <div>
-                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                        GANTI KATA SANDI <span class="text-[10px] font-normal text-slate-400 normal-case">(Kosongkan bila tidak diganti)</span>
-                    </label>
-                    <input
-                        type="password"
-                        name="password"
-                        placeholder="Minimal 6 karakter"
-                        class="w-full rounded-2xl border border-slate-300 bg-white/90 px-4 py-3 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs transition"
-                    >
+                {{-- Bagian Ganti Kata Sandi Opsional --}}
+                <div class="space-y-3 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                            KATA SANDI SAAT INI <span class="text-[10px] font-normal text-slate-400 normal-case">(Wajib jika ganti kata sandi)</span>
+                        </label>
+                        <input
+                            type="password"
+                            name="current_password"
+                            autocomplete="current-password"
+                            placeholder="Masukkan kata sandi saat ini"
+                            class="w-full rounded-2xl border border-slate-300 bg-white/90 px-4 py-3 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs transition @error('current_password') border-rose-400 @enderror"
+                        >
+                        @error('current_password')
+                            <p class="mt-1 text-[11px] text-rose-500 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                            KATA SANDI BARU <span class="text-[10px] font-normal text-slate-400 normal-case">(Kosongkan bila tidak diganti)</span>
+                        </label>
+                        <input
+                            type="password"
+                            name="password"
+                            autocomplete="new-password"
+                            placeholder="Minimal 6 karakter"
+                            class="w-full rounded-2xl border border-slate-300 bg-white/90 px-4 py-3 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs transition @error('password') border-rose-400 @enderror"
+                        >
+                        @error('password')
+                            <p class="mt-1 text-[11px] text-rose-500 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
             </div>
 

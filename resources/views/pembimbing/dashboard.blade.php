@@ -24,8 +24,12 @@
             <h1 class="text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 truncate">Selamat {{ $salam }}, {{ $sapaan }}</h1>
             <p class="text-xs sm:text-sm text-slate-500 font-medium truncate mt-0.5">{{ now()->locale('id')->isoFormat('dddd, D MMMM Y') }}</p>
         </div>
-        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-brand/20 bg-brand-soft text-sm font-extrabold text-brand shadow-xs" title="Pembimbing">
-            {{ strtoupper(substr($pembimbing->nama_lengkap ?? auth()->user()->username, 0, 2)) }}
+        <div class="flex items-center gap-2 shrink-0">
+            @include('layouts.partials.notification-toggle')
+
+            <div class="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-brand/20 bg-brand-soft text-sm font-extrabold text-brand shadow-xs" title="Pembimbing">
+                {{ strtoupper(substr($pembimbing->nama_lengkap ?? auth()->user()->username, 0, 2)) }}
+            </div>
         </div>
     </div>
 </header>

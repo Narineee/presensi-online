@@ -15,23 +15,78 @@ use Illuminate\Support\Facades\Storage;
 
 class MagangController extends Controller
 {
-    // Menampilkan daftar semua anak magang
-    public function index()
+    // Menampilkan daftar semua anak magang & ringkasan plotting unit kerja
+    public function index(Request $request)
     {
-        // Ambil data magang beserta relasi akun pengguna, pembimbing, divisi, dan riwayat penempatan
-        $magang = Magang::with(['pengguna', 'pembimbing', 'divisi', 'penempatanMagang.divisi'])
-            ->latest()
-            ->paginate(10);
+        $query = Magang::with([
+            'pengguna',
+            'pembimbing.divisi',
+            'divisi.parent',
+            'divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
+            'penempatanMagang.divisi.parent',
+        ]);
 
-        return view('admin.magang.index', compact('magang'));
+        if ($request->filled('divisi_id')) {
+            $divisiId = $request->divisi_id;
+            $filterDivisi = Divisi::find($divisiId);
+            if ($filterDivisi && $filterDivisi->is_bidang) {
+                $childIds = $filterDivisi->children()->pluck('id')->push($filterDivisi->id);
+                $query->whereIn('divisi_id', $childIds);
+            } else {
+                $query->where('divisi_id', $divisiId);
+            }
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('search')) {
+            $term = $request->search;
+            $query->where(function ($q) use ($term) {
+                $q->where('nama_lengkap', 'like', "%{$term}%")
+                    ->orWhere('no_induk', 'like', "%{$term}%")
+                    ->orWhere('instansi_pendidikan', 'like', "%{$term}%")
+                    ->orWhere('jurusan', 'like', "%{$term}%");
+            });
+        }
+
+        $magang = $query->latest()->paginate(10)->withQueryString();
+
+        // Data plotting lengkap seluruh bidang & seksi beserta jumlah pesertanya
+        $bidangPlotting = Divisi::whereNull('parent_id')
+            ->with([
+                'children' => fn ($q) => $q->withCount([
+                    'magang as magang_aktif_count' => fn ($sq) => $sq->where('status', 'aktif'),
+                    'magang as magang_total_count',
+                ])->with(['magang' => fn ($sq) => $sq->where('status', 'aktif')]),
+                'magang' => fn ($q) => $q->where('status', 'aktif'),
+            ])
+            ->withCount([
+                'magang as magang_aktif_count' => fn ($q) => $q->where('status', 'aktif'),
+                'magang as magang_total_count',
+            ])
+            ->orderBy('nama_divisi')
+            ->get();
+
+        $selectedDivisi = $request->filled('divisi_id') ? Divisi::with('parent')->find($request->divisi_id) : null;
+
+        return view('admin.magang.index', compact('magang', 'bidangPlotting', 'selectedDivisi'));
     }
 
     // Menampilkan form tambah anak magang
     public function create()
     {
-        // Ambil data pembimbing beserta divisi dan list divisi untuk pilihan
-        $pembimbing = Pembimbing::with('divisi')->orderBy('nama_lengkap')->get();
-        $divisi = Divisi::orderBy('nama_divisi')->get();
+        // Ambil data pembimbing beserta divisi dan jumlah peserta aktif di divisi tersebut
+        $pembimbing = Pembimbing::with([
+            'divisi.parent',
+            'divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_lengkap')->get();
+
+        $divisi = Divisi::with([
+            'parent',
+            'magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_divisi')->get();
 
         return view('admin.magang.create', compact('pembimbing', 'divisi'));
     }
@@ -129,17 +184,27 @@ class MagangController extends Controller
     {
         $magang = Magang::with([
             'pengguna',
-            'pembimbing.divisi',
-            'divisi',
-            'penempatanMagang.divisi',
+            'pembimbing.divisi.parent',
+            'divisi.parent',
+            'divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
+            'penempatanMagang.divisi.parent',
+            'penempatanMagang.divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
             'penempatanMagang.pembimbing.divisi',
             'penilaians.pembimbing',
             'penilaians.penempatanMagang.divisi',
             'penilaians.detail.kriteria',
         ])->findOrFail($id);
 
-        $divisiList = Divisi::orderBy('nama_divisi')->get();
-        $pembimbingList = Pembimbing::with('divisi')->orderBy('nama_lengkap')->get();
+        $divisiList = Divisi::with([
+            'parent',
+            'magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_divisi')->get();
+
+        $pembimbingList = Pembimbing::with([
+            'divisi.parent',
+            'divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_lengkap')->get();
+
         $penilaianAkumulasi = $magang->getPenilaianAkumulasi();
 
         // Data presensi peserta
@@ -180,9 +245,16 @@ class MagangController extends Controller
     // Menampilkan form edit anak magang
     public function edit($id)
     {
-        $magang = Magang::with('pengguna')->findOrFail($id);
-        $pembimbing = Pembimbing::with('divisi')->orderBy('nama_lengkap')->get();
-        $divisi = Divisi::orderBy('nama_divisi')->get();
+        $magang = Magang::with(['pengguna', 'divisi.parent'])->findOrFail($id);
+        $pembimbing = Pembimbing::with([
+            'divisi.parent',
+            'divisi.magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_lengkap')->get();
+
+        $divisi = Divisi::with([
+            'parent',
+            'magang' => fn ($q) => $q->where('status', 'aktif'),
+        ])->orderBy('nama_divisi')->get();
 
         return view('admin.magang.edit', compact('magang', 'pembimbing', 'divisi'));
     }
@@ -331,30 +403,19 @@ class MagangController extends Controller
         return back()->with('success', "Akun login {$magang->nama_lengkap} berhasil diaktifkan kembali.");
     }
 
-    // Menghapus data anak magang dan akun loginnya
+    // Menonaktifkan akun login magang (konsep soft delete, riwayat magang tetap aman tersimpan)
     public function destroy($id)
     {
-        $magang = Magang::findOrFail($id);
+        $magang = Magang::with('pengguna')->findOrFail($id);
         $pengguna = $magang->pengguna;
 
-        // Hapus foto profil di storage jika ada
-        if ($magang->foto && Storage::disk('public')->exists($magang->foto)) {
-            Storage::disk('public')->delete($magang->foto);
+        if (! $pengguna) {
+            return back()->with('error', 'Akun login untuk peserta magang ini tidak ditemukan.');
         }
 
-        if ($magang->face_foto) {
-            Storage::disk('local')->delete($magang->face_foto);
-        }
+        $pengguna->update(['is_active' => false]);
 
-        // Hapus profil magang
-        $magang->delete();
-
-        // Hapus akun pengguna terkait
-        if ($pengguna) {
-            $pengguna->delete();
-        }
-
-        return redirect()->route('admin.magang.index')->with('success', 'Data magang dan akun login berhasil dihapus!');
+        return redirect()->route('admin.magang.index')->with('success', "Akun login {$magang->nama_lengkap} berhasil dinonaktifkan.");
     }
 
     // Menampilkan foto wajah terdaftar (privat, hanya lewat route admin)

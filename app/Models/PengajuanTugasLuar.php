@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class PengajuanTugasLuar extends Model
 {
@@ -84,7 +85,24 @@ class PengajuanTugasLuar extends Model
             return null;
         }
 
-        return asset('storage/'.$this->bukti);
+        return route('berkas.tugas-luar', $this->id);
+    }
+
+    public function getBuktiSizeAttribute(): ?string
+    {
+        if (! $this->bukti) {
+            return null;
+        }
+
+        if (Storage::disk('local')->exists($this->bukti)) {
+            return round(Storage::disk('local')->size($this->bukti) / 1024).' KB';
+        }
+
+        if (Storage::disk('public')->exists($this->bukti)) {
+            return round(Storage::disk('public')->size($this->bukti) / 1024).' KB';
+        }
+
+        return null;
     }
 
     public function getStatusAttribute(): string

@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\PenempatanMagangController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\AktivitasController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\Magang\PenilaianSayaController;
 use App\Http\Controllers\Magang\SertifikatSayaController;
 use App\Http\Controllers\Pembimbing\AktivitasValidasiController;
@@ -28,12 +29,10 @@ use App\Http\Controllers\Pembimbing\TugasLuarValidasiController;
 use App\Http\Controllers\PengajuanIzinController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\RencanaKerjaController;
 use App\Http\Controllers\WajahController;
 use Illuminate\Support\Facades\Route;
-
-Route::get('/rekam-wajah', [WajahController::class, 'create'])->name('wajah.create');
-Route::post('/rekam-wajah', [WajahController::class, 'store'])->name('wajah.store');
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -127,14 +126,18 @@ Route::middleware(['auth', 'role:admin'])
 // ==============================
 
 Route::middleware(['auth', 'role:magang'])->group(function () {
+    // Pendaftaran Biometrik Wajah
+    Route::get('/rekam-wajah', [WajahController::class, 'create'])->name('wajah.create');
+    Route::post('/rekam-wajah', [WajahController::class, 'store'])->middleware('throttle:verifikasi-wajah')->name('wajah.store');
+
     // Presensi
     Route::get('/presensi/cetak', [PresensiController::class, 'cetak'])->name('presensi.cetak');
     Route::get('/presensi/riwayat', [PresensiController::class, 'riwayat'])->name('presensi.riwayat');
     Route::get('/presensi', [PresensiController::class, 'index'])->name('presensi.index');
-    Route::post('/presensi/masuk', [PresensiController::class, 'storeMasuk'])->name('presensi.masuk');
-    Route::post('/presensi/keluar', [PresensiController::class, 'storeKeluar'])->name('presensi.keluar');
+    Route::post('/presensi/masuk', [PresensiController::class, 'storeMasuk'])->middleware('throttle:verifikasi-wajah')->name('presensi.masuk');
+    Route::post('/presensi/keluar', [PresensiController::class, 'storeKeluar'])->middleware('throttle:verifikasi-wajah')->name('presensi.keluar');
     Route::post('/presensi/tugas-luar', [PresensiController::class, 'storeTugasLuar'])->name('presensi.tugas-luar');
-    Route::post('/presensi/verifikasi-wajah', [PresensiController::class, 'verifikasiWajah'])->name('presensi.verifikasi-wajah');
+    Route::post('/presensi/verifikasi-wajah', [PresensiController::class, 'verifikasiWajah'])->middleware('throttle:verifikasi-wajah')->name('presensi.verifikasi-wajah');
     Route::get('/presensi/masuk', [PresensiController::class, 'formMasuk'])->name('presensi.masuk.form');
     Route::get('/presensi/pulang', [PresensiController::class, 'formPulang'])->name('presensi.pulang.form');
     Route::get('/kehadiran', function () {
@@ -142,7 +145,7 @@ Route::middleware(['auth', 'role:magang'])->group(function () {
     })->name('presensi.kehadiran');
 
     // CRUD Rencana Kerja Mandiri
-    Route::resource('rencana', RencanaKerjaController::class);
+    Route::resource('rencana', RencanaKerjaController::class)->except(['show']);
 
     // CRUD & Riwayat Aktivitas Harian
     Route::get('/aktivitas/cetak', [AktivitasController::class, 'cetak'])->name('aktivitas.cetak');
@@ -225,3 +228,19 @@ Route::middleware(['auth', 'role:magang'])
         Route::get('/sertifikat', [SertifikatSayaController::class, 'index'])->name('sertifikat.index');
         Route::get('/sertifikat/cetak', [SertifikatSayaController::class, 'cetak'])->name('sertifikat.cetak');
     });
+
+// ==============================
+// AKSES BERKAS & DOKUMEN PRIVAT (TERPROTEKSI AUTH & ROLE)
+// ==============================
+Route::middleware(['auth'])->group(function () {
+    Route::get('/berkas/izin/{id}', [DokumenController::class, 'buktiIzin'])->name('berkas.izin');
+    Route::get('/berkas/tugas-luar/{id}', [DokumenController::class, 'buktiTugasLuar'])->name('berkas.tugas-luar');
+    Route::get('/berkas/presensi/{presensi}/{jenis}', [DokumenController::class, 'fotoPresensi'])->name('berkas.presensi');
+
+    // Web Push Notification
+    Route::get('/push-notification/vapid-key', [PushSubscriptionController::class, 'vapidPublicKey'])->name('push.vapid-key');
+    Route::get('/push-notification/status', [PushSubscriptionController::class, 'status'])->name('push.status');
+    Route::post('/push-notification/subscribe', [PushSubscriptionController::class, 'subscribe'])->name('push.subscribe');
+    Route::post('/push-notification/unsubscribe', [PushSubscriptionController::class, 'unsubscribe'])->name('push.unsubscribe');
+    Route::post('/push-notification/test', [PushSubscriptionController::class, 'testNotification'])->name('push.test');
+});

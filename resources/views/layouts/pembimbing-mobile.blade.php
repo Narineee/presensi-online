@@ -202,5 +202,14 @@
     </div>
 </div>
 @stack('scripts')
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function (err) {
+                console.debug('ServiceWorker registration error:', err);
+            });
+        });
+    }
+</script>
 </body>
 </html>

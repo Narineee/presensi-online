@@ -7,9 +7,12 @@ use App\Models\Aktivitas;
 use App\Models\Divisi;
 use App\Models\Pengaturan;
 use App\Services\PdfService;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class AktivitasValidasiController extends Controller
 {
@@ -124,7 +127,7 @@ class AktivitasValidasiController extends Controller
             abort(403, 'Profil pembimbing tidak ditemukan.');
         }
 
-        $query = Aktivitas::where('id', $id)->with('pekerjaan');
+        $query = Aktivitas::where('id', $id)->with(['pekerjaan', 'pengguna.magang', 'details.rencanaKerja']);
         $pembimbing->applyPeriodConstraint($query, 'aktivitas.tanggal', 'aktivitas.pengguna_id');
 
         $aktivitas = $query->firstOrFail();
@@ -173,6 +176,25 @@ class AktivitasValidasiController extends Controller
         }
 
         $aktivitas->update($updateData);
+
+        // Notifikasi Web Push ke Magang jika Aktivitas Ditolak / Diminta Revisi
+        if ($request->status === 'revisi') {
+            try {
+                $webPush = app(WebPushService::class);
+                if ($webPush->isConfigured()) {
+                    $tglAktivitas = Carbon::parse($aktivitas->tanggal)->translatedFormat('d F Y');
+                    $catatan = ! empty($request->catatan_validasi) ? ': '.$request->catatan_validasi : '.';
+                    $webPush->notifyUser(
+                        $aktivitas->pengguna,
+                        '⚠️ Aktivitas Perlu Perbaikan',
+                        "Laporan aktivitas harian tanggal {$tglAktivitas} diminta perbaikan{$catatan}",
+                        route('aktivitas.index')
+                    );
+                }
+            } catch (Throwable $e) {
+                Log::warning('Gagal kirim Web Push revisi aktivitas: '.$e->getMessage());
+            }
+        }
 
         $pesan = ($request->status === 'approve')
             ? 'Aktivitas berhasil disetujui (Approved)!'

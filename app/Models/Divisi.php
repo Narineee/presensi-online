@@ -131,6 +131,96 @@ class Divisi extends Model
     }
 
     /**
+     * Mengambil koleksi seluruh peserta magang yang ada pada divisi ini.
+     * Jika divisi merupakan Bidang utama, mencakup peserta magang langsung dan seluruh seksi bawahannya.
+     */
+    public function getSemuaMagangAttribute()
+    {
+        if ($this->is_bidang) {
+            $langsung = $this->relationLoaded('magang') ? $this->magang : $this->magang()->get();
+
+            $anakMagang = collect();
+            if ($this->relationLoaded('children')) {
+                foreach ($this->children as $child) {
+                    $m = $child->relationLoaded('magang') ? $child->magang : $child->magang()->get();
+                    $anakMagang = $anakMagang->merge($m);
+                }
+            } else {
+                $childIds = $this->children()->pluck('id');
+                $anakMagang = Magang::whereIn('divisi_id', $childIds)->get();
+            }
+
+            return $langsung->merge($anakMagang)->unique('id')->values();
+        }
+
+        return $this->relationLoaded('magang') ? $this->magang : $this->magang()->get();
+    }
+
+    /**
+     * Mengambil koleksi peserta magang yang aktif pada divisi ini (atau di seksi-seksinya).
+     */
+    public function getMagangAktifAttribute()
+    {
+        return $this->semua_magang->filter(fn ($m) => $m->status === 'aktif')->values();
+    }
+
+    /**
+     * Jumlah peserta magang yang aktif.
+     */
+    public function getJumlahMagangAktifAttribute(): int
+    {
+        if (isset($this->magang_aktif_count)) {
+            if ($this->is_bidang && $this->relationLoaded('children')) {
+                return (int) $this->magang_aktif_count + (int) $this->children->sum('magang_aktif_count');
+            }
+
+            return (int) $this->magang_aktif_count;
+        }
+
+        return $this->magang_aktif->count();
+    }
+
+    /**
+     * Jumlah peserta magang seluruhnya (semua status).
+     */
+    public function getJumlahMagangTotalAttribute(): int
+    {
+        if (isset($this->magang_total_count)) {
+            if ($this->is_bidang && $this->relationLoaded('children')) {
+                return (int) $this->magang_total_count + (int) $this->children->sum('magang_total_count');
+            }
+
+            return (int) $this->magang_total_count;
+        }
+
+        return $this->semua_magang->count();
+    }
+
+    /**
+     * Data peserta magang aktif dalam format array terstruktur untuk kebutuhan modal dan rincian.
+     */
+    public function getMagangListFormattedAttribute(): array
+    {
+        return $this->magang_aktif->map(function ($m) {
+            $mulai = $m->tanggal_mulai ? $m->tanggal_mulai->format('d/m/Y') : '-';
+            $selesai = $m->tanggal_selesai ? $m->tanggal_selesai->format('d/m/Y') : '-';
+
+            return [
+                'id' => $m->id,
+                'nama' => $m->nama_lengkap,
+                'no_induk' => $m->no_induk ?? '-',
+                'instansi' => $m->instansi_pendidikan ?? '-',
+                'jurusan' => $m->jurusan ?? '-',
+                'seksi' => $m->divisi ? $m->divisi->nama_divisi : '-',
+                'pembimbing' => $m->pembimbing->nama_lengkap ?? '-',
+                'periode' => "{$mulai} - {$selesai}",
+                'foto' => $m->foto_url,
+                'status' => $m->status,
+            ];
+        })->values()->all();
+    }
+
+    /**
      * Scope untuk mengambil divisi tingkat bidang utama (parent_id is null).
      */
     public function scopeHanyaBidang(Builder $query): Builder

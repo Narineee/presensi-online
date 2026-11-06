@@ -8,12 +8,63 @@ use Illuminate\Http\Request;
 
 class DivisiController extends Controller
 {
-    // Menampilkan daftar semua divisi
-    public function index()
+    // Menampilkan daftar semua divisi beserta informasi jumlah peserta magang
+    public function index(Request $request)
     {
-        $divisi = Divisi::with('parent')->latest()->paginate(15);
+        $query = Divisi::with([
+            'parent',
+            'children' => fn ($q) => $q->withCount([
+                'magang as magang_aktif_count' => fn ($sq) => $sq->where('status', 'aktif'),
+                'magang as magang_total_count',
+            ])->with(['magang' => fn ($sq) => $sq->with('pembimbing')->orderBy('nama_lengkap')]),
+            'magang' => fn ($q) => $q->with('pembimbing')->orderBy('nama_lengkap'),
+        ])->withCount([
+            'magang as magang_aktif_count' => fn ($q) => $q->where('status', 'aktif'),
+            'magang as magang_total_count',
+        ]);
 
-        return view('admin.divisi.index', compact('divisi'));
+        if ($request->filled('search')) {
+            $query->search($request->search);
+        }
+
+        if ($request->filled('tingkat')) {
+            if ($request->tingkat === 'bidang') {
+                $query->whereNull('parent_id');
+            } elseif ($request->tingkat === 'seksi') {
+                $query->whereNotNull('parent_id');
+            }
+        }
+
+        if ($request->filled('bidang_id')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('id', $request->bidang_id)
+                    ->orWhere('parent_id', $request->bidang_id);
+            });
+        }
+
+        $divisi = $query->orderByRaw('CASE WHEN parent_id IS NULL THEN id ELSE parent_id END, parent_id IS NOT NULL, id')
+            ->paginate(15)
+            ->withQueryString();
+
+        // Data struktur lengkap bidang & seksi untuk ringkasan visual distribusi peserta magang
+        $semuaBidang = Divisi::whereNull('parent_id')
+            ->with([
+                'children' => fn ($q) => $q->withCount([
+                    'magang as magang_aktif_count' => fn ($sq) => $sq->where('status', 'aktif'),
+                    'magang as magang_total_count',
+                ])->with(['magang' => fn ($sq) => $sq->with('pembimbing')->orderBy('nama_lengkap')]),
+                'magang' => fn ($q) => $q->with('pembimbing')->orderBy('nama_lengkap'),
+            ])
+            ->withCount([
+                'magang as magang_aktif_count' => fn ($q) => $q->where('status', 'aktif'),
+                'magang as magang_total_count',
+            ])
+            ->orderBy('nama_divisi')
+            ->get();
+
+        $bidangFilterList = Divisi::whereNull('parent_id')->orderBy('nama_divisi')->get();
+
+        return view('admin.divisi.index', compact('divisi', 'semuaBidang', 'bidangFilterList'));
     }
 
     // Menampilkan form tambah divisi
@@ -34,9 +85,6 @@ class DivisiController extends Controller
             'nama_pimpinan' => 'required|string|max:100',
             'nip_pimpinan' => 'nullable|string|max:30',
             'jabatan_pimpinan' => 'nullable|string|max:100',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'radius_meter' => 'nullable|integer',
         ], [
             'nama_divisi.required' => 'Nama divisi wajib diisi.',
             'parent_id.exists' => 'Bidang induk yang dipilih tidak valid.',
@@ -50,9 +98,6 @@ class DivisiController extends Controller
             'nama_pimpinan' => $request->nama_pimpinan,
             'nip_pimpinan' => $request->nip_pimpinan,
             'jabatan_pimpinan' => $request->jabatan_pimpinan,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
-            'radius_meter' => $request->radius_meter ?? 40,
         ]);
 
         return redirect()->route('admin.divisi.index')->with('success', 'Data divisi berhasil ditambahkan!');
@@ -64,10 +109,21 @@ class DivisiController extends Controller
         return redirect()->route('admin.divisi.edit', $id);
     }
 
-    // Menampilkan form edit divisi
+    // Menampilkan form edit divisi beserta informasi peserta magang yang ada di dalamnya
     public function edit($id)
     {
-        $divisi = Divisi::with('parent')->findOrFail($id);
+        $divisi = Divisi::with([
+            'parent',
+            'children' => fn ($q) => $q->withCount([
+                'magang as magang_aktif_count' => fn ($sq) => $sq->where('status', 'aktif'),
+                'magang as magang_total_count',
+            ])->with(['magang' => fn ($sq) => $sq->with(['pembimbing', 'pengguna'])->orderBy('nama_lengkap')]),
+            'magang' => fn ($q) => $q->with(['pembimbing', 'pengguna'])->orderBy('nama_lengkap'),
+        ])->withCount([
+            'magang as magang_aktif_count' => fn ($q) => $q->where('status', 'aktif'),
+            'magang as magang_total_count',
+        ])->findOrFail($id);
+
         $bidangList = Divisi::whereNull('parent_id')->where('id', '!=', $id)->orderBy('nama_divisi')->get();
 
         return view('admin.divisi.edit', compact('divisi', 'bidangList'));
@@ -83,9 +139,6 @@ class DivisiController extends Controller
             'nama_pimpinan' => 'required|string|max:100',
             'nip_pimpinan' => 'nullable|string|max:30',
             'jabatan_pimpinan' => 'nullable|string|max:100',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'radius_meter' => 'nullable|integer',
         ], [
             'nama_divisi.required' => 'Nama divisi wajib diisi.',
             'parent_id.exists' => 'Bidang induk yang dipilih tidak valid.',
@@ -100,9 +153,6 @@ class DivisiController extends Controller
             'nama_pimpinan' => $request->nama_pimpinan,
             'nip_pimpinan' => $request->nip_pimpinan,
             'jabatan_pimpinan' => $request->jabatan_pimpinan,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
-            'radius_meter' => $request->radius_meter ?? 40,
         ]);
 
         return redirect()->route('admin.divisi.index')->with('success', 'Data divisi berhasil diperbarui!');

@@ -26,13 +26,17 @@
                 <h1 class="text-lg sm:text-xl font-extrabold leading-tight text-slate-900 truncate">Selamat {{ $salam }},</h1>
                 <p class="text-sm sm:text-base font-bold text-brand truncate">{{ $namaDepan }}</p>
             </div>
-            <a href="{{ route('profil.edit') }}" class="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-brand bg-white text-base font-extrabold text-brand shadow-sm transition hover:opacity-95" title="Edit Profil">
-                @if ($magang?->foto_url)
-                    <img src="{{ $magang->foto_url }}" alt="{{ $nama }}" class="h-full w-full object-cover">
-                @else
-                    <span>{{ $inisial }}</span>
-                @endif
-            </a>
+            <div class="flex items-center gap-2 shrink-0">
+                @include('layouts.partials.notification-toggle')
+
+                <a href="{{ route('profil.edit') }}" class="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-brand bg-white text-base font-extrabold text-brand shadow-sm transition hover:opacity-95" title="Edit Profil">
+                    @if ($magang?->foto_url)
+                        <img src="{{ $magang->foto_url }}" alt="{{ $nama }}" class="h-full w-full object-cover">
+                    @else
+                        <span>{{ $inisial }}</span>
+                    @endif
+                </a>
+            </div>
         </div>
     </header>
 
@@ -137,6 +141,11 @@
             Tugas Luar ke <b>{{ $todayTugasLuar->tujuan }}</b>:
             {{ $todayTugasLuar->status_verifikasi === 'disetujui' ? 'sudah disetujui pembimbing.' : 'menunggu verifikasi pembimbing.' }}
         </p>
+    @elseif ($todayTugasLuar && $todayTugasLuar->status_verifikasi === 'ditolak')
+        <div class="rounded-2xl bg-rose-50/90 border border-rose-200 px-4 py-3 text-xs text-rose-900 shadow-xs backdrop-blur-sm break-words">
+            <span class="font-bold">Pengajuan Tugas Luar Ditolak:</span>
+            Tugas luar ke <b>{{ $todayTugasLuar->tujuan }}</b> ditolak pembimbing{{ $todayTugasLuar->catatan_pembimbing ? ' (Alasan: '.$todayTugasLuar->catatan_pembimbing.')' : '.' }} Silakan presensi normal atau ajukan kembali jika diperlukan.
+        </div>
     @endif
 
     {{-- Ringkasan bulan (Frosted Glass Card) --}}

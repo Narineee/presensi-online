@@ -46,16 +46,16 @@ class Presensi extends Model
     }
 
     /**
-     * URL Foto Masuk
+     * URL Foto Masuk (terproteksi otorisasi)
      */
     public function getFotoMasukUrlAttribute(): ?string
     {
-        return $this->foto_masuk ? asset('storage/'.$this->foto_masuk) : null;
+        return $this->foto_masuk ? route('berkas.presensi', ['presensi' => $this->id, 'jenis' => 'masuk']) : null;
     }
 
     public function getFotoKeluarUrlAttribute(): ?string
     {
-        return $this->foto_keluar ? asset('storage/'.$this->foto_keluar) : null;
+        return $this->foto_keluar ? route('berkas.presensi', ['presensi' => $this->id, 'jenis' => 'keluar']) : null;
     }
 
     public function pengajuanTugasLuar()
@@ -73,7 +73,15 @@ class Presensi extends Model
      */
     public function getIsTugasLuarAttribute(): bool
     {
-        if ($this->pengajuanTugasLuar && in_array($this->pengajuanTugasLuar->status_verifikasi, ['disetujui', 'menunggu'])) {
+        if ($this->pengajuanTugasLuar && in_array($this->pengajuanTugasLuar->status_verifikasi, ['ditolak', 'menunggu'])) {
+            return false;
+        }
+
+        if (stripos((string) $this->keterangan, 'ditolak') !== false) {
+            return false;
+        }
+
+        if ($this->pengajuanTugasLuar && $this->pengajuanTugasLuar->status_verifikasi === 'disetujui') {
             return true;
         }
 

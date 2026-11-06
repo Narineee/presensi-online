@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Pembimbing;
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanTugasLuar;
 use App\Models\Presensi;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TugasLuarValidasiController extends Controller
 {
@@ -135,65 +138,134 @@ class TugasLuarValidasiController extends Controller
         ]);
 
         $namaPembimbing = Auth::user()->pembimbing->nama_lengkap ?? Auth::user()->username;
+        $tglMulai = $tugasLuar->tanggal_mulai ? Carbon::parse($tugasLuar->tanggal_mulai) : Carbon::parse($tugasLuar->tanggal);
+        $tglSelesai = $tugasLuar->tanggal_selesai ? Carbon::parse($tugasLuar->tanggal_selesai) : Carbon::parse($tugasLuar->tanggal);
 
         // Jika disetujui, sinkronisasi otomatis ke presensi hari tersebut
         if ($request->status_verifikasi === 'disetujui') {
-            $presensi = Presensi::where('pengguna_id', $tugasLuar->pengguna_id)
-                ->whereDate('tanggal', $tugasLuar->tanggal)
-                ->first();
-
             $infoTugasLuar = 'Tugas Luar ('.$tugasLuar->tujuan.') disetujui oleh '.$namaPembimbing;
-            $waktuMasukTL = $tugasLuar->waktu_mulai ?: ($tugasLuar->created_at ? $tugasLuar->created_at->format('H:i:s') : '08:00:00');
-            $waktuPulangTL = $tugasLuar->waktu_selesai ?: '16:00:00';
+            $formatTime = fn (?string $t, string $default) => $t ? (strlen($t) === 5 ? $t.':00' : $t) : $default;
+            $waktuMasukTL = $formatTime($tugasLuar->waktu_mulai, $tugasLuar->created_at ? $tugasLuar->created_at->format('H:i:s') : '08:00:00');
+            $waktuPulangTL = $formatTime($tugasLuar->waktu_selesai, '16:00:00');
 
-            if ($presensi) {
-                // Skenario 1 atau Skenario 2: Presensi sudah ada
-                // Jam masuk dan mode awal (misal Onsite) tetap dipertahankan
-                $keteranganUpdate = $presensi->keterangan;
-                if (! str_contains($keteranganUpdate ?? '', 'disetujui')) {
-                    $keteranganUpdate = $keteranganUpdate
-                        ? rtrim($keteranganUpdate).' | '.$infoTugasLuar
-                        : $infoTugasLuar;
+            $lastPresensi = null;
+            $currentDate = $tglMulai->copy();
+            while ($currentDate->lte($tglSelesai)) {
+                if (! $currentDate->isWeekend()) {
+                    $dateStr = $currentDate->toDateString();
+                    $presensi = Presensi::where('pengguna_id', $tugasLuar->pengguna_id)
+                        ->whereDate('tanggal', $dateStr)
+                        ->first();
+
+                    if ($presensi) {
+                        // Skenario: Presensi sudah ada (misal sudah absen masuk pagi)
+                        $keteranganUpdate = $presensi->keterangan;
+                        if (! str_contains($keteranganUpdate ?? '', 'disetujui')) {
+                            $keteranganUpdate = $keteranganUpdate
+                                ? rtrim($keteranganUpdate).' | '.$infoTugasLuar
+                                : $infoTugasLuar;
+                        }
+
+                        $jamKeluarSync = $presensi->jam_keluar;
+                        if (! $jamKeluarSync) {
+                            $jamKeluarSync = ($presensi->jam_masuk && $presensi->jam_masuk !== $waktuMasukTL)
+                                ? $waktuMasukTL
+                                : $waktuPulangTL;
+                        }
+
+                        $presensi->update([
+                            'status' => 'hadir',
+                            'mode_kerja' => 'tugas_luar',
+                            'jam_masuk' => $presensi->jam_masuk ?: $waktuMasukTL,
+                            'jam_keluar' => $jamKeluarSync,
+                            'keterangan' => $keteranganUpdate,
+                        ]);
+                    } else {
+                        // Jika belum ada record presensi, buat record baru yang telah disetujui
+                        $presensi = Presensi::create([
+                            'pengguna_id' => $tugasLuar->pengguna_id,
+                            'tanggal' => $dateStr,
+                            'jam_masuk' => $waktuMasukTL,
+                            'jam_keluar' => $waktuPulangTL,
+                            'status' => 'hadir',
+                            'mode_kerja' => 'tugas_luar',
+                            'keterangan' => $infoTugasLuar,
+                        ]);
+                    }
+                    $lastPresensi = $presensi;
                 }
-
-                $jamKeluarSync = $presensi->jam_keluar;
-                if (! $jamKeluarSync) {
-                    $jamKeluarSync = ($presensi->jam_masuk && $presensi->jam_masuk !== $waktuMasukTL)
-                        ? $waktuMasukTL
-                        : $waktuPulangTL;
-                }
-
-                $presensi->update([
-                    'status' => 'hadir',
-                    'jam_masuk' => $presensi->jam_masuk ?: $waktuMasukTL,
-                    'jam_keluar' => $jamKeluarSync,
-                    'keterangan' => $keteranganUpdate,
-                ]);
-            } else {
-                // Jika belum ada record presensi (misal dibuat langsung oleh pembimbing)
-                $presensi = Presensi::create([
-                    'pengguna_id' => $tugasLuar->pengguna_id,
-                    'tanggal' => $tugasLuar->tanggal,
-                    'jam_masuk' => $waktuMasukTL,
-                    'jam_keluar' => $waktuPulangTL,
-                    'status' => 'hadir',
-                    'mode_kerja' => 'tugas_luar',
-                    'keterangan' => $infoTugasLuar,
-                ]);
+                $currentDate->addDay();
             }
 
             // Pastikan relasi presensi_id tersambung
-            $tugasLuar->update([
-                'presensi_id' => $presensi->id,
-            ]);
-        } else {
-            // Jika ditolak
-            if ($tugasLuar->presensi && $tugasLuar->presensi->mode_kerja === 'tugas_luar') {
-                $catatan = $request->catatan_pembimbing ? ' ('.$request->catatan_pembimbing.')' : '';
-                $tugasLuar->presensi->update([
-                    'keterangan' => 'Tugas Luar ditolak oleh '.$namaPembimbing.$catatan,
+            if ($lastPresensi) {
+                $tugasLuar->update([
+                    'presensi_id' => $lastPresensi->id,
                 ]);
             }
+        } else {
+            // Jika ditolak:
+            // Cari presensi terkait (via presensi_id atau dalam rentang tanggal)
+            $relatedPresensis = Presensi::where('pengguna_id', $tugasLuar->pengguna_id)
+                ->where(function ($q) use ($tugasLuar, $tglMulai, $tglSelesai) {
+                    if ($tugasLuar->presensi_id) {
+                        $q->where('id', $tugasLuar->presensi_id);
+                    }
+                    $q->orWhereBetween('tanggal', [$tglMulai->toDateString(), $tglSelesai->toDateString()]);
+                })
+                ->get();
+
+            foreach ($relatedPresensis as $presensi) {
+                $hasRealMasuk = ! empty($presensi->foto_masuk) || ! empty($presensi->lokasi_masuk) || ! empty($presensi->face_distance_masuk);
+
+                if (! $hasRealMasuk) {
+                    // Jika peserta belum pernah presensi masuk nyata (dibuat otomatis oleh TL), hapus record presensi
+                    $presensi->delete();
+                } else {
+                    // Jika peserta memang sudah presensi masuk pagi secara nyata:
+                    // Kembalikan mode_kerja ke onsite dan reset jam_keluar jika belum presensi pulang nyata
+                    $updateData = [];
+                    if ($presensi->mode_kerja === 'tugas_luar') {
+                        $updateData['mode_kerja'] = 'onsite';
+                    }
+                    if (empty($presensi->foto_keluar)) {
+                        $updateData['jam_keluar'] = null;
+                    }
+                    if ($presensi->keterangan) {
+                        $cleaned = preg_replace('/(\|?\s*Tugas Luar[^\n|]*)/i', '', $presensi->keterangan);
+                        $cleaned = trim($cleaned, " | \t\n\r\0\x0B");
+                        $updateData['keterangan'] = $cleaned ?: null;
+                    }
+                    if (! empty($updateData)) {
+                        $presensi->update($updateData);
+                    }
+                }
+            }
+
+            $tugasLuar->update([
+                'presensi_id' => null,
+            ]);
+        }
+
+        // Notifikasi Web Push ke Magang atas Keputusan Validasi Tugas Luar
+        try {
+            $webPush = app(WebPushService::class);
+            if ($webPush->isConfigured()) {
+                $statusText = ($request->status_verifikasi === 'disetujui') ? 'DISETUJUI ✅' : 'DITOLAK ❌';
+                $body = "Pengajuan tugas luar ke {$tugasLuar->tujuan} telah: {$statusText}";
+                if ($request->status_verifikasi === 'ditolak' && ! empty($request->catatan_pembimbing)) {
+                    $body .= ". Catatan: {$request->catatan_pembimbing}";
+                }
+
+                $webPush->notifyUser(
+                    $tugasLuar->pengguna,
+                    '🔔 Status Pengajuan Tugas Luar',
+                    $body,
+                    route('presensi.index')
+                );
+            }
+        } catch (Throwable $e) {
+            Log::warning('Gagal kirim Web Push validasi tugas luar: '.$e->getMessage());
         }
 
         $pesan = ($request->status_verifikasi === 'disetujui')

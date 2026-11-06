@@ -327,12 +327,29 @@ class RiwayatPresensiTugasLuarTest extends TestCase
         ]);
         $res->assertRedirect(route('presensi.index'));
 
+        // Sebelum disetujui, jam keluar tidak langsung ditutup dan bukan tugas luar
+        $presensi->refresh();
+        $this->assertNull($presensi->jam_keluar);
+        $this->assertFalse($presensi->is_tugas_luar);
+
+        // Dashboard magang menampilkan status menunggu verifikasi
+        $dashPending = $this->actingAs($data['internUser'])->get(route('presensi.index'));
+        $dashPending->assertOk();
+        $dashPending->assertSee('menunggu verifikasi pembimbing');
+
+        // 3. Setujui tugas luar oleh pembimbing
+        $tl = PengajuanTugasLuar::where('pengguna_id', $data['internUser']->id)->whereDate('tanggal', $date)->first();
+        $this->actingAs($data['pembimbingUser'])->post(route('pembimbing.tugas-luar.validasi', $tl->id), [
+            'status_verifikasi' => 'disetujui',
+            'catatan_pembimbing' => 'OK',
+        ]);
+
         $presensi->refresh();
         $this->assertEquals('09:30:00', $presensi->jam_keluar);
         $this->assertEquals('TL', $presensi->catatan_pulang);
         $this->assertEquals('09:30 (TL)', $presensi->formatJamKeluar(':'));
 
-        // Cek dashboard magang
+        // Cek dashboard magang setelah disetujui
         $dash = $this->actingAs($data['internUser'])->get(route('presensi.index'));
         $dash->assertOk();
         $dash->assertSee('09:30 (TL)');
@@ -346,16 +363,6 @@ class RiwayatPresensiTugasLuarTest extends TestCase
         $cetak = $this->actingAs($data['internUser'])->get(route('presensi.cetak', ['format' => 'html']));
         $cetak->assertOk();
         $cetak->assertSee('09:30 (TL) WITA');
-
-        // Setujui tugas luar oleh pembimbing
-        $tl = PengajuanTugasLuar::where('presensi_id', $presensi->id)->first();
-        $this->actingAs($data['pembimbingUser'])->post(route('pembimbing.tugas-luar.validasi', $tl->id), [
-            'status_verifikasi' => 'disetujui',
-            'catatan_pembimbing' => 'OK',
-        ]);
-
-        $presensi->refresh();
-        $this->assertEquals('09:30:00', $presensi->jam_keluar);
 
         // Akumulasi nilai akhir tetap dihitung full 8 jam (480 menit) karena masuk tepat waktu 08:00
         $scoreService = new PresensiScoreService;
