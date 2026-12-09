@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\QrCodeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Magang extends Model
@@ -25,6 +27,16 @@ class Magang extends Model
         'tanggal_selesai',
         'status',
         'diaktifkan_oleh_admin',
+        'sertifikat_template_id',
+        'nomor_sertifikat',
+        'kode_verifikasi',
+        'status_sertifikat',
+        'disahkan_at',
+        'disahkan_oleh',
+        'penandatangan_nama',
+        'penandatangan_nip',
+        'penandatangan_jabatan',
+        'penandatangan_pangkat',
         'face_descriptors',
         'face_foto',
         'face_registered_at',
@@ -62,6 +74,7 @@ class Magang extends Model
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
         'diaktifkan_oleh_admin' => 'boolean',
+        'disahkan_at' => 'datetime',
         'face_descriptors' => 'array',
         'face_registered_at' => 'datetime',
     ];
@@ -304,6 +317,43 @@ class Magang extends Model
     }
 
     /**
+     * Relasi ke template sertifikat khusus yang ditugaskan (opsional).
+     */
+    public function sertifikatTemplate(): BelongsTo
+    {
+        return $this->belongsTo(SertifikatTemplate::class, 'sertifikat_template_id');
+    }
+
+    /**
+     * Mendapatkan tahun periode magang untuk menentukan sertifikat yang berlaku.
+     */
+    public function getTahunPeriodeAttribute(): int
+    {
+        if ($this->tanggal_selesai) {
+            return (int) Carbon::parse($this->tanggal_selesai)->format('Y');
+        }
+
+        if ($this->tanggal_mulai) {
+            return (int) Carbon::parse($this->tanggal_mulai)->format('Y');
+        }
+
+        if ($this->created_at) {
+            return (int) $this->created_at->format('Y');
+        }
+
+        return (int) date('Y');
+    }
+
+    /**
+     * Mendapatkan template sertifikat yang berlaku bagi peserta magang ini.
+     * Peserta tahun A akan selalu mendapatkan template tahun A.
+     */
+    public function getSertifikatTemplate(): ?SertifikatTemplate
+    {
+        return SertifikatTemplate::resolveForMagang($this);
+    }
+
+    /**
      * Relasi ke seluruh riwayat penempatan divisi peserta magang.
      */
     public function penempatanMagang(): HasMany
@@ -329,8 +379,8 @@ class Magang extends Model
 
         return $this->penempatanMagang()
             ->with('divisi')
-            ->where('tanggal_mulai', '<=', $targetDate)
-            ->where('tanggal_selesai', '>=', $targetDate)
+            ->whereDate('tanggal_mulai', '<=', $targetDate)
+            ->whereDate('tanggal_selesai', '>=', $targetDate)
             ->first();
     }
 
@@ -383,5 +433,211 @@ class Magang extends Model
     public function getPenempatanAktifAttribute(): ?PenempatanMagang
     {
         return $this->getPenempatanAt(Carbon::today());
+    }
+
+    /**
+     * Memeriksa apakah sertifikat peserta ini sudah berstatus disahkan secara resmi.
+     */
+    public function isSertifikatDisahkan(): bool
+    {
+        return $this->status_sertifikat === 'disahkan' && ! empty($this->kode_verifikasi);
+    }
+
+    /**
+     * Mengesahkan sertifikat peserta magang secara resmi dan mengunci snapshot penandatangan periode.
+     */
+    public function sahkanSertifikat(?Pengguna $aktor = null, ?string $nomor = null, ?RiwayatKepalaDinas $pejabatDipilih = null): bool
+    {
+        $template = $this->getSertifikatTemplate();
+        $pengaturan = Pengaturan::getPengaturan();
+
+        $defaultJabatan = ($pengaturan->jabatan_kepala_dinas && $pengaturan->jabatan_kepala_dinas !== 'Kepala Dinas')
+            ? $pengaturan->jabatan_kepala_dinas
+            : 'Kepala '.($pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika');
+
+        if ($pejabatDipilih) {
+            $namaPimpinan = $pejabatDipilih->nama_kepala_dinas;
+            $nipPimpinan = (string) ($pejabatDipilih->nip_kepala_dinas ?? '-');
+            $jabatanPimpinan = $pejabatDipilih->jabatan_kepala_dinas ?: $defaultJabatan;
+            $pangkatPimpinan = $pejabatDipilih->pangkat_golongan ?? ($pengaturan->pangkat_golongan ?? 'Pembina Utama Muda');
+        } else {
+            // Prioritaskan snapshot yang sudah terkunci pada record peserta agar pimpinan lama tidak tertimpa
+            $namaPimpinan = ! empty($this->penandatangan_nama)
+                ? $this->penandatangan_nama
+                : (! empty($template?->nama_penandatangan)
+                    ? $template->nama_penandatangan
+                    : ($pengaturan->nama_kepala_dinas ?? 'Kepala Dinas'));
+
+            $nipPimpinan = ! empty($this->penandatangan_nip)
+                ? (string) $this->penandatangan_nip
+                : (! empty($template?->nip_penandatangan)
+                    ? (string) $template->nip_penandatangan
+                    : (string) ($pengaturan->nip_kepala_dinas ?? '-'));
+
+            $jabatanPimpinan = ! empty($this->penandatangan_jabatan)
+                ? $this->penandatangan_jabatan
+                : (! empty($template?->jabatan_penandatangan)
+                    ? $template->jabatan_penandatangan
+                    : $defaultJabatan);
+
+            $pangkatPimpinan = ! empty($this->penandatangan_pangkat)
+                ? $this->penandatangan_pangkat
+                : (! empty($template?->pangkat_penandatangan)
+                    ? $template->pangkat_penandatangan
+                    : ($pengaturan->pangkat_golongan ?? 'Pembina Utama Muda'));
+        }
+
+        $tahunPeriode = $this->tahun_periode;
+
+        // Buat nomor sertifikat jika belum ada
+        if (empty($nomor)) {
+            $nomor = $this->nomor_sertifikat ?? sprintf('SRF/%s/DISKOMINFO/%04d', $tahunPeriode, $this->id);
+        }
+
+        // Buat kode verifikasi unik jika belum ada
+        $kodeVerifikasi = $this->kode_verifikasi;
+        if (empty($kodeVerifikasi)) {
+            $randomHex = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+            $kodeVerifikasi = sprintf('SRF-%s-%s', $tahunPeriode, $randomHex);
+        }
+
+        return (bool) $this->update([
+            'nomor_sertifikat' => $nomor,
+            'kode_verifikasi' => $kodeVerifikasi,
+            'status_sertifikat' => 'disahkan',
+            'disahkan_at' => $this->disahkan_at ?? Carbon::now(),
+            'disahkan_oleh' => $this->disahkan_oleh ?? $aktor?->id,
+            'penandatangan_nama' => $namaPimpinan,
+            'penandatangan_nip' => $nipPimpinan,
+            'penandatangan_jabatan' => $jabatanPimpinan,
+            'penandatangan_pangkat' => $pangkatPimpinan,
+        ]);
+    }
+
+    /**
+     * Mengunci data pimpinan penandatangan saat itu tanpa mengubah status pengesahan admin.
+     */
+    public function kunciPenandatanganDariPengaturan(Pengaturan $pengaturan): bool
+    {
+        if (! empty($this->penandatangan_nama)) {
+            return false;
+        }
+
+        $template = $this->getSertifikatTemplate();
+        $defaultJabatan = ($pengaturan->jabatan_kepala_dinas && $pengaturan->jabatan_kepala_dinas !== 'Kepala Dinas')
+            ? $pengaturan->jabatan_kepala_dinas
+            : 'Kepala '.($pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika');
+
+        return (bool) $this->update([
+            'penandatangan_nama' => ! empty($template?->nama_penandatangan)
+                ? $template->nama_penandatangan
+                : ($pengaturan->nama_kepala_dinas ?? 'Kepala Dinas'),
+            'penandatangan_nip' => ! empty($template?->nip_penandatangan)
+                ? (string) $template->nip_penandatangan
+                : (string) ($pengaturan->nip_kepala_dinas ?? '-'),
+            'penandatangan_jabatan' => ! empty($template?->jabatan_penandatangan)
+                ? $template->jabatan_penandatangan
+                : $defaultJabatan,
+            'penandatangan_pangkat' => ! empty($template?->pangkat_penandatangan)
+                ? $template->pangkat_penandatangan
+                : ($pengaturan->pangkat_golongan ?? 'Pembina Utama Muda'),
+        ]);
+    }
+
+    /**
+     * Mendapatkan nama pimpinan penandatangan sertifikat (mengutamakan snapshot permanen).
+     */
+    public function getPenandatanganNamaSertifikatAttribute(): string
+    {
+        if (! empty($this->penandatangan_nama)) {
+            return $this->penandatangan_nama;
+        }
+
+        $template = $this->getSertifikatTemplate();
+        if ($template && ! empty($template->effective_nama_penandatangan)) {
+            return $template->effective_nama_penandatangan;
+        }
+
+        return Pengaturan::getPengaturan()->nama_kepala_dinas ?? 'Kepala Dinas';
+    }
+
+    /**
+     * Mendapatkan NIP pimpinan penandatangan sertifikat (mengutamakan snapshot permanen).
+     */
+    public function getPenandatanganNipSertifikatAttribute(): string
+    {
+        if (! empty($this->penandatangan_nip)) {
+            return (string) $this->penandatangan_nip;
+        }
+
+        $template = $this->getSertifikatTemplate();
+        if ($template && ! empty($template->effective_nip_penandatangan)) {
+            return (string) $template->effective_nip_penandatangan;
+        }
+
+        return (string) (Pengaturan::getPengaturan()->nip_kepala_dinas ?? '-');
+    }
+
+    /**
+     * Mendapatkan jabatan pimpinan penandatangan sertifikat (mengutamakan snapshot permanen).
+     */
+    public function getPenandatanganJabatanSertifikatAttribute(): string
+    {
+        if (! empty($this->penandatangan_jabatan)) {
+            return $this->penandatangan_jabatan;
+        }
+
+        $template = $this->getSertifikatTemplate();
+        if ($template && ! empty($template->effective_jabatan_penandatangan)) {
+            return $template->effective_jabatan_penandatangan;
+        }
+
+        $pengaturan = Pengaturan::getPengaturan();
+
+        return ($pengaturan->jabatan_kepala_dinas && $pengaturan->jabatan_kepala_dinas !== 'Kepala Dinas')
+            ? $pengaturan->jabatan_kepala_dinas
+            : 'Kepala '.($pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika');
+    }
+
+    /**
+     * Mendapatkan pangkat/golongan pimpinan penandatangan sertifikat (mengutamakan snapshot permanen).
+     */
+    public function getPenandatanganPangkatSertifikatAttribute(): string
+    {
+        if (! empty($this->penandatangan_pangkat)) {
+            return $this->penandatangan_pangkat;
+        }
+
+        $template = $this->getSertifikatTemplate();
+        if ($template && ! empty($template->effective_pangkat_penandatangan)) {
+            return $template->effective_pangkat_penandatangan;
+        }
+
+        return Pengaturan::getPengaturan()->pangkat_golongan ?? 'Pembina Utama Muda';
+    }
+
+    /**
+     * Mendapatkan URL verifikasi publik untuk QR Code.
+     */
+    public function getVerificationUrlAttribute(): ?string
+    {
+        if (empty($this->kode_verifikasi)) {
+            return null;
+        }
+
+        return route('dokumen.verifikasi', ['kode' => $this->kode_verifikasi]);
+    }
+
+    /**
+     * Mendapatkan data URI SVG QR Code untuk ditampilkan di browser / dokumen.
+     */
+    public function getQrCodeDataUriAttribute(): ?string
+    {
+        $url = $this->verification_url;
+        if (! $url) {
+            return null;
+        }
+
+        return QrCodeService::generateSvgDataUri($url);
     }
 }

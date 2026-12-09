@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Rekapitulasi Presensi Siswa/Mahasiswa Magang</title>
+    <title>Laporan Riwayat Presensi Siswa/Mahasiswa Magang</title>
     <style>
         body {
             font-family: 'Times New Roman', Times, serif;
@@ -132,7 +132,7 @@
     <div style="max-width: 900px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 13px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px;">
             <span style="background: #eff6ff; color: #1d4ed8; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; border: 1px solid #bfdbfe;">
-                📄 Dokumen Rekapitulasi Presensi
+                📄 Dokumen Riwayat Presensi
             </span>
             <span>Pratinjau Lembar Cetak Kertas A4</span>
         </div>
@@ -155,7 +155,7 @@
 
     {{-- Judul & Periode Laporan --}}
     <div class="judul-laporan">
-        <h3>LAPORAN REKAPITULASI PRESENSI MAGANG</h3>
+        <h3>LAPORAN RIWAYAT PRESENSI MAGANG</h3>
         <p>Periode: {{ $periodeMagangText ?? $periodeText }}</p>
     </div>
 

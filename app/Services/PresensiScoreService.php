@@ -8,6 +8,7 @@ use App\Models\Magang;
 use App\Models\PenempatanMagang;
 use App\Models\PengajuanIzin;
 use App\Models\PengajuanTugasLuar;
+use App\Models\Pengaturan;
 use App\Models\Presensi;
 use Carbon\Carbon;
 
@@ -93,6 +94,14 @@ class PresensiScoreService
             })
             ->get();
 
+        $pengaturan = Pengaturan::getPengaturan();
+        $jamMasukStandar = $pengaturan->jam_masuk_selesai ?? self::JAM_MASUK_STANDAR;
+        $jamKeluarStandar = $pengaturan->jam_pulang_mulai ?? self::JAM_KELUAR_STANDAR;
+        $menitPerHari = Carbon::createFromTimeString($jamMasukStandar)->diffInMinutes(Carbon::createFromTimeString($jamKeluarStandar));
+        if ($menitPerHari <= 0) {
+            $menitPerHari = self::MENIT_PER_HARI;
+        }
+
         $targetHari = 0;
         $targetMenit = 0;
         $totalMenitRealisasi = 0;
@@ -146,7 +155,7 @@ class PresensiScoreService
 
             // Ini adalah hari kerja resmi (Senin - Jumat di luar tanggal merah)
             $targetHari++;
-            $targetMenit += self::MENIT_PER_HARI;
+            $targetMenit += $menitPerHari;
 
             // Cek apakah tanggal ini dicover oleh permohonan izin/sakit resmi yang disetujui
             $isApprovedIzin = $approvedIzinList->contains(function ($izin) use ($current) {
@@ -204,20 +213,20 @@ class PresensiScoreService
                     ?? $presensi?->jam_masuk_efektif
                     ?? $tugasLuar?->waktu_mulai
                     ?? ($tugasLuar?->created_at ? $tugasLuar->created_at->format('H:i:s') : null)
-                    ?? self::JAM_MASUK_STANDAR;
+                    ?? $jamMasukStandar;
 
-                $jamMasukBatas = Carbon::createFromTimeString(self::JAM_MASUK_STANDAR);
+                $jamMasukBatas = Carbon::createFromTimeString($jamMasukStandar);
                 $jamMasuk = Carbon::createFromTimeString($jamMasukRaw);
 
-                // Tugas Luar dihitung full 8 jam (480 menit) kecuali jika telat masuk
+                // Tugas Luar dihitung full jam kerja standar kecuali jika telat masuk
                 $menitTerlambat = 0;
                 if ($jamMasuk->gt($jamMasukBatas)) {
                     $menitTerlambat = (int) abs($jamMasuk->diffInMinutes($jamMasukBatas));
                     $menitTerlambatPotong += $menitTerlambat;
                     $totalHariTerlambat++;
-                    $menit = max(0, self::MENIT_PER_HARI - $menitTerlambat);
+                    $menit = max(0, $menitPerHari - $menitTerlambat);
                 } else {
-                    $menit = self::MENIT_PER_HARI;
+                    $menit = $menitPerHari;
                 }
 
                 $totalMenitRealisasi += $menit;
@@ -228,7 +237,7 @@ class PresensiScoreService
                 $jamKeluarRaw = $presensi?->jam_keluar
                     ?? $presensi?->jam_keluar_efektif
                     ?? $tugasLuar?->waktu_selesai
-                    ?? self::JAM_KELUAR_STANDAR;
+                    ?? $jamKeluarStandar;
                 $jamKeluarFmt = substr($jamKeluarRaw, 0, 5);
 
                 $tujuanTL = $tugasLuar?->tujuan ?? 'Tugas Luar';
@@ -256,13 +265,13 @@ class PresensiScoreService
             // KASUS B: Ada Presensi Masuk
             if ($presensi && $presensi->jam_masuk) {
                 $jamMasuk = Carbon::createFromTimeString($presensi->jam_masuk);
-                $jamMasukBatas = Carbon::createFromTimeString(self::JAM_MASUK_STANDAR);
-                $jamKeluarBatas = Carbon::createFromTimeString(self::JAM_KELUAR_STANDAR);
+                $jamMasukBatas = Carbon::createFromTimeString($jamMasukStandar);
+                $jamKeluarBatas = Carbon::createFromTimeString($jamKeluarStandar);
 
-                // Jam masuk efektif: jika datang sebelum 08:00, dihitung mulai 08:00
+                // Jam masuk efektif: jika datang sebelum jam batas masuk, dihitung mulai jam batas masuk
                 $jamMasukEfektif = $jamMasuk->lt($jamMasukBatas) ? $jamMasukBatas->copy() : $jamMasuk->copy();
 
-                // Hitung keterlambatan (jika datang lewat 08:00)
+                // Hitung keterlambatan (jika datang lewat jam batas masuk)
                 $menitTerlambat = 0;
                 if ($jamMasuk->gt($jamMasukBatas)) {
                     $menitTerlambat = (int) abs($jamMasuk->diffInMinutes($jamMasukBatas));
@@ -274,7 +283,7 @@ class PresensiScoreService
                 if ($presensi->jam_keluar) {
                     $jamKeluar = Carbon::createFromTimeString($presensi->jam_keluar);
 
-                    // Jam keluar efektif: jika pulang lewat 16:00, dibatasi maksimal 16:00 (tidak bertambah)
+                    // Jam keluar efektif: jika pulang lewat jam keluar batas, dibatasi maksimal jam keluar batas (tidak bertambah)
                     $jamKeluarEfektif = $jamKeluar->gt($jamKeluarBatas) ? $jamKeluarBatas->copy() : $jamKeluar->copy();
 
                     if ($jamKeluarEfektif->gt($jamMasukEfektif)) {
@@ -283,8 +292,8 @@ class PresensiScoreService
                         $menitKerja = 0;
                     }
 
-                    // Batasi maksimal 480 menit
-                    $menitKerja = min(self::MENIT_PER_HARI, $menitKerja);
+                    // Batasi maksimal menit kerja per hari
+                    $menitKerja = min($menitPerHari, $menitKerja);
 
                     $totalMenitRealisasi += $menitKerja;
                     $menitHadirNormal += $menitKerja;

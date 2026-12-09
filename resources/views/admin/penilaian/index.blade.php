@@ -145,6 +145,7 @@
                         <th class="py-3.5 px-4 text-center">Status Magang</th>
                         <th class="py-3.5 px-4 text-center">Nilai Akhir</th>
                         <th class="py-3.5 px-4 text-center">Predikat</th>
+                        <th class="py-3.5 px-4 text-center">Sertifikat</th>
                         <th class="py-3.5 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -243,6 +244,51 @@
                                 @endif
                             </td>
 
+                            <!-- Sertifikat & Pengesahan Admin -->
+                            <td class="py-3.5 px-4 text-center">
+                                @if($penilaianRef)
+                                    @if($magang->isSertifikatDisahkan())
+                                        <div class="inline-flex flex-col items-center">
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                                </svg>
+                                                <span>Disahkan</span>
+                                            </span>
+                                            @if($magang->nomor_sertifikat)
+                                                <span class="text-[10px] text-slate-400 font-mono mt-0.5">{{ $magang->nomor_sertifikat }}</span>
+                                            @endif
+                                        </div>
+                                    @else
+                                        @if(isset($riwayatPimpinan) && $riwayatPimpinan->count() > 1)
+                                            <button
+                                                type="button"
+                                                onclick="bukaModalSahkan('{{ route('admin.sertifikat.sahkan', $magang) }}', '{{ addslashes($magang->nama_lengkap) }}', '{{ addslashes($magang->penandatangan_nama_sertifikat) }}')"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold transition shadow-2xs cursor-pointer"
+                                                title="Klik untuk mengesahkan sertifikat"
+                                            >
+                                                <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span>Approve / Sahkan</span>
+                                            </button>
+                                        @else
+                                            <form action="{{ route('admin.sertifikat.sahkan', $magang) }}" method="POST" class="inline">
+                                                @csrf
+                                                <button type="submit" onclick="return confirm('Sahkan sertifikat kelulusan untuk {{ $magang->nama_lengkap }}? Tindakan ini akan mengunci nama dan NIP pimpinan penandatangan periode ini.');" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold transition shadow-2xs cursor-pointer" title="Klik untuk mengesahkan sertifikat">
+                                                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span>Approve / Sahkan</span>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @endif
+                                @else
+                                    <span class="text-slate-300 text-[11px] italic">Belum Dinilai</span>
+                                @endif
+                            </td>
+
                             <!-- Aksi -->
                             <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-end gap-1.5">
@@ -253,6 +299,14 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.75A2.25 2.25 0 0015 1.5H9a2.25 2.25 0 00-2.25 2.25v3.456" />
                                             </svg>
                                             <span>Lembar Nilai</span>
+                                        </a>
+
+                                        <!-- Cetak Sertifikat -->
+                                        <a href="{{ route('admin.sertifikat.cetak-peserta', $magang) }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition" title="Lihat / Cetak Sertifikat PDF Resmi">
+                                            <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                            </svg>
+                                            <span>Sertifikat</span>
                                         </a>
 
                                         <!-- Hapus / Reset Nilai -->
@@ -273,7 +327,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-8 text-center text-slate-400">
+                            <td colspan="8" class="py-8 text-center text-slate-400">
                                 <div class="flex flex-col items-center justify-center">
                                     <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
@@ -296,4 +350,81 @@
     </div>
 
 </div>
+
+@if(isset($riwayatPimpinan) && $riwayatPimpinan->count() > 1)
+    <!-- Modal Pengesahan Sertifikat & Pemilihan Penandatangan -->
+    <div id="modal-sahkan-sertifikat" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Sahkan Sertifikat — <span id="modal-sahkan-nama" class="text-blue-700"></span></h3>
+                <button type="button" onclick="tutupModalSahkan()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <form id="form-modal-sahkan" method="POST" class="p-5 space-y-4">
+                @csrf
+                <div>
+                    <label for="modal-nomor-sertifikat" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Nomor Sertifikat (Opsional)
+                    </label>
+                    <input
+                        type="text"
+                        name="nomor_sertifikat"
+                        id="modal-nomor-sertifikat"
+                        placeholder="Kosongkan untuk nomor otomatis"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    >
+                </div>
+
+                <div>
+                    <label for="modal-riwayat-id" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Penandatangan Sertifikat
+                    </label>
+                    <select
+                        name="riwayat_kepala_dinas_id"
+                        id="modal-riwayat-id"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    >
+                        <option value="" id="modal-default-opt">Default Periode</option>
+                        @foreach($riwayatPimpinan as $riwayat)
+                            <option value="{{ $riwayat->id }}">
+                                {{ $riwayat->nama_kepala_dinas }}{{ $riwayat->is_aktif ? ' (Aktif)' : ' (Periode Sebelumnya)' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="tutupModalSahkan()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                        Sahkan Sertifikat
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function bukaModalSahkan(actionUrl, namaPeserta, defaultPenandatangan) {
+            const modal = document.getElementById('modal-sahkan-sertifikat');
+            document.getElementById('form-modal-sahkan').action = actionUrl;
+            document.getElementById('modal-sahkan-nama').textContent = namaPeserta;
+            document.getElementById('modal-default-opt').textContent = 'Default Periode (' + defaultPenandatangan + ')';
+            document.getElementById('modal-riwayat-id').value = '';
+            document.getElementById('modal-nomor-sertifikat').value = '';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function tutupModalSahkan() {
+            const modal = document.getElementById('modal-sahkan-sertifikat');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    </script>
+@endif
 @endsection

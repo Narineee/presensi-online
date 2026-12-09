@@ -121,9 +121,11 @@ class MonitoringPresensiController extends Controller
             $endDate = $temp;
         }
 
-        $periodeAwalText = $startDate->locale('id')->isoFormat('D MMMM Y');
-        $periodeAkhirText = $endDate->locale('id')->isoFormat('D MMMM Y');
-        $periodeSubJudul = 'Dari Tanggal '.$periodeAwalText.' Sampai Tanggal '.$periodeAkhirText;
+        $periodeAwalText = $startDate->locale('id')->isoFormat('D MMM Y');
+        $periodeAkhirText = $endDate->locale('id')->isoFormat('D MMM Y');
+        $periodeSubJudul = $startDate->isSameDay($endDate)
+            ? 'Periode: '.$periodeAwalText
+            : 'Periode: '.$periodeAwalText.' - '.$periodeAkhirText;
         $periodeText = $periodeSubJudul;
 
         // Ambil data hari libur nasional untuk lookup cepat
@@ -242,11 +244,13 @@ class MonitoringPresensiController extends Controller
                 ->filter();
 
             if ($penempatanPembimbings->isNotEmpty()) {
-                $pembimbingNama = $penempatanPembimbings->pluck('nama_lengkap')->unique()->implode(', ');
+                $pembimbingList = $penempatanPembimbings->pluck('nama_lengkap')->filter()->unique()->values()->all();
+                $pembimbingNama = ! empty($pembimbingList) ? implode(', ', $pembimbingList) : '-';
                 $pembimbingAktif = $penempatanPembimbings->last();
             } else {
                 $pembimbingAktif = $magang->getPembimbingAt($endDate) ?? $magang->pembimbing;
                 $pembimbingNama = $pembimbingAktif ? $pembimbingAktif->nama_lengkap : '-';
+                $pembimbingList = $pembimbingAktif && $pembimbingAktif->nama_lengkap ? [$pembimbingAktif->nama_lengkap] : [];
             }
 
             // Hitung irisan tanggal evaluasi antara filter periode dan masa magang
@@ -339,6 +343,7 @@ class MonitoringPresensiController extends Controller
                 'no_induk' => $magang->no_induk,
                 'divisi' => $magang->divisi,
                 'pembimbing_nama' => $pembimbingNama,
+                'pembimbing_list' => $pembimbingList,
                 'pembimbing_nip' => $pembimbingAktif?->nip,
                 'periode_teks' => $periodeMagangTeks,
                 'total_hadir' => $totalHadir,

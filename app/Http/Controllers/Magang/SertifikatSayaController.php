@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Magang;
 use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
 use App\Services\PdfService;
+use App\Services\QrCodeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ class SertifikatSayaController extends Controller
      */
     public function index(Request $request)
     {
-        $magang = Auth::user()->magang;
+        $magang = Auth::user()->magang()->first();
 
         if (! $magang) {
             return redirect()->route('presensi.index')->with('error', 'Profil magang tidak ditemukan.');
@@ -58,15 +59,30 @@ class SertifikatSayaController extends Controller
             ? 'data:image/png;base64,'.base64_encode(file_get_contents($bahan2Path))
             : null;
 
+        $template = $magang->getSertifikatTemplate();
+        $customBackgroundBase64 = $template?->background_base64;
+        $customBackgroundUrl = $template?->background_url;
+        $customLogoBase64 = $template?->logo_base64;
+        $customLogoUrl = $template?->logo_url;
+        $verificationUrl = $magang->isSertifikatDisahkan() ? $magang->verification_url : null;
+        $qrCodeDataUri = $verificationUrl ? QrCodeService::generateSvgDataUri($verificationUrl) : null;
+
         return view('magang.sertifikat.index', compact(
             'magang',
             'penilaian',
             'pengaturan',
+            'template',
             'tanggalMulai',
             'tanggalSelesai',
             'tanggalCetak',
             'bahan1Base64',
-            'bahan2Base64'
+            'bahan2Base64',
+            'customBackgroundBase64',
+            'customBackgroundUrl',
+            'customLogoBase64',
+            'customLogoUrl',
+            'verificationUrl',
+            'qrCodeDataUri'
         ));
     }
 
@@ -75,7 +91,7 @@ class SertifikatSayaController extends Controller
      */
     public function cetak(Request $request)
     {
-        $magang = Auth::user()->magang;
+        $magang = Auth::user()->magang()->first();
 
         if (! $magang) {
             return redirect()->route('presensi.index')->with('error', 'Profil magang tidak ditemukan.');
@@ -117,15 +133,30 @@ class SertifikatSayaController extends Controller
             ? 'data:image/png;base64,'.base64_encode(file_get_contents($bahan2Path))
             : null;
 
+        $template = $magang->getSertifikatTemplate();
+        $customBackgroundBase64 = $template?->background_base64;
+        $customBackgroundUrl = $template?->background_url;
+        $customLogoBase64 = $template?->logo_base64;
+        $customLogoUrl = $template?->logo_url;
+        $verificationUrl = $magang->isSertifikatDisahkan() ? $magang->verification_url : null;
+        $qrCodeDataUri = $verificationUrl ? QrCodeService::generateSvgDataUri($verificationUrl) : null;
+
         $viewData = compact(
             'magang',
             'penilaian',
             'pengaturan',
+            'template',
             'tanggalMulai',
             'tanggalSelesai',
             'tanggalCetak',
             'bahan1Base64',
-            'bahan2Base64'
+            'bahan2Base64',
+            'customBackgroundBase64',
+            'customBackgroundUrl',
+            'customLogoBase64',
+            'customLogoUrl',
+            'verificationUrl',
+            'qrCodeDataUri'
         );
 
         if ($request->input('format') === 'html') {

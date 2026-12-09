@@ -1,5 +1,5 @@
 @extends('layouts.mobile')
-@section('title', 'Rekap Presensi')
+@section('title', 'Riwayat Presensi')
 
 @section('content')
 @php
@@ -7,14 +7,14 @@
 @endphp
 
 <header class="sticky-top-nav -mx-4 mb-4 flex items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 pb-3 backdrop-blur-xl lg:mx-0 lg:rounded-2xl lg:border">
-    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Rekap">
+    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Riwayat">
         <svg class="w-5 h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
         </svg>
     </a>
     <div class="min-w-0 flex-1">
-        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Rekapitulasi & Cetak Dokumen</h1>
-        <p class="text-xs text-slate-500 font-medium truncate">Rekap Presensi Anda</p>
+        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Riwayat & Cetak Dokumen</h1>
+        <p class="text-xs text-slate-500 font-medium truncate">Riwayat Presensi Anda</p>
     </div>
 </header>
 
@@ -78,12 +78,16 @@
                 <p class="text-xs text-slate-500 mt-0.5">Tidak ditemukan data presensi sesuai periode atau filter yang dipilih.</p>
             </div>
         @else
+            @php
+                $pengaturan = $pengaturan ?? \App\Models\Pengaturan::getPengaturan();
+                $batasMasukBiasa = $pengaturan->jam_masuk_selesai ?? '08:00:00';
+            @endphp
             <div class="space-y-3">
                 @foreach($presensiList as $item)
                     @php
                         $jamMasuk = $item->jam_masuk_efektif ? substr($item->jam_masuk_efektif, 0, 5) : '-';
                         $jamKeluar = $item->formatJamKeluar(':');
-                        $isTerlambat = $item->jam_masuk && $item->jam_masuk > '08:00:00';
+                        $isTerlambat = $item->jam_masuk && ($item->jam_masuk > $batasMasukBiasa || stripos((string) $item->keterangan, 'terlambat') !== false);
                         $modeBadge = match($item->mode_kerja) {
                             'wfh' => ['WFH', 'bg-blue-50 text-blue-700 border-blue-200'],
                             'tugas_luar' => ['Tugas Luar', 'bg-purple-50 text-purple-700 border-purple-200'],
@@ -152,7 +156,7 @@
     <div class="pt-1">
         <a href="{{ route('presensi.cetak', request()->all()) }}" target="_blank"
            class="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 py-3.5 text-sm font-extrabold text-slate-800 shadow-xs transition active:scale-[.99] cursor-pointer">
-            <span>🖨️ Cetak Rekapitulasi</span>
+            <span>🖨️ Cetak</span>
         </a>
     </div>
 

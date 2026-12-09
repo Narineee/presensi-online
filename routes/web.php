@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DivisiController;
 use App\Http\Controllers\Admin\HariLiburController;
+use App\Http\Controllers\Admin\JamPresensiController;
 use App\Http\Controllers\Admin\KriteriaPenilaianController;
 use App\Http\Controllers\Admin\MagangController;
 use App\Http\Controllers\Admin\MonitoringAktivitasController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Admin\MonitoringTugasLuarController;
 use App\Http\Controllers\Admin\PembimbingController;
 use App\Http\Controllers\Admin\PenempatanMagangController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Admin\SertifikatTemplateController;
 use App\Http\Controllers\AktivitasController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DokumenController;
@@ -29,6 +31,7 @@ use App\Http\Controllers\Pembimbing\TugasLuarValidasiController;
 use App\Http\Controllers\PengajuanIzinController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicVerifikasiController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\RencanaKerjaController;
 use App\Http\Controllers\WajahController;
@@ -56,6 +59,11 @@ Route::post('/logout', [
     AuthController::class,
     'logout',
 ])->name('logout');
+
+// ==============================
+// VERIFIKASI KEABSAHAN DOKUMEN PUBLIK (SCAN QR CODE)
+// ==============================
+Route::get('/verifikasi/{kode}', [PublicVerifikasiController::class, 'show'])->name('dokumen.verifikasi');
 
 // ==============================
 // ADMIN
@@ -118,6 +126,23 @@ Route::middleware(['auth', 'role:admin'])
         // Pengaturan Sistem Aplikasi & Pimpinan Dinas
         Route::get('pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
         Route::put('pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
+        Route::post('pengaturan/riwayat/{riwayat}/aktifkan', [PengaturanController::class, 'aktifkanRiwayat'])->name('pengaturan.riwayat.aktifkan');
+        Route::delete('pengaturan/riwayat/{riwayat}', [PengaturanController::class, 'destroyRiwayat'])->name('pengaturan.riwayat.destroy');
+
+        // Ketentuan Jam Presensi & Jam Kerja
+        Route::get('jam-presensi', [JamPresensiController::class, 'index'])->name('jam-presensi.index');
+        Route::put('jam-presensi', [JamPresensiController::class, 'update'])->name('jam-presensi.update');
+
+        // Template Background Sertifikat Magang Per-Periode
+        Route::get('sertifikat', [SertifikatTemplateController::class, 'index'])->name('sertifikat.index');
+        Route::get('sertifikat/create', [SertifikatTemplateController::class, 'create'])->name('sertifikat.create');
+        Route::post('sertifikat', [SertifikatTemplateController::class, 'store'])->name('sertifikat.store');
+        Route::post('sertifikat/sahkan/{magang}', [SertifikatTemplateController::class, 'sahkanPeserta'])->name('sertifikat.sahkan');
+        Route::get('sertifikat/cetak-peserta/{magang}', [SertifikatTemplateController::class, 'cetakPeserta'])->name('sertifikat.cetak-peserta');
+        Route::get('sertifikat/{sertifikat}/preview', [SertifikatTemplateController::class, 'preview'])->name('sertifikat.preview');
+        Route::get('sertifikat/{sertifikat}/edit', [SertifikatTemplateController::class, 'edit'])->name('sertifikat.edit');
+        Route::put('sertifikat/{sertifikat}', [SertifikatTemplateController::class, 'update'])->name('sertifikat.update');
+        Route::delete('sertifikat/{sertifikat}', [SertifikatTemplateController::class, 'destroy'])->name('sertifikat.destroy');
 
     });
 

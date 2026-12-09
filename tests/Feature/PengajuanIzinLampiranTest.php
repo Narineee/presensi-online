@@ -94,6 +94,7 @@ class PengajuanIzinLampiranTest extends TestCase
 
     public function test_pengajuan_izin_berhasil_dengan_bukti_lampiran_file(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $file = UploadedFile::fake()->create('surat_dokter.pdf', 300, 'application/pdf');
@@ -117,7 +118,7 @@ class PengajuanIzinLampiranTest extends TestCase
 
         $izin = PengajuanIzin::first();
         $this->assertNotNull($izin->bukti_file);
-        Storage::disk('public')->assertExists($izin->bukti_file);
+        Storage::disk('local')->assertExists($izin->bukti_file);
     }
 
     public function test_pengajuan_izin_gagal_jika_format_lampiran_bukan_gambar_atau_pdf(): void

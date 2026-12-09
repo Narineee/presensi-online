@@ -1,5 +1,5 @@
 @extends('layouts.mobile')
-@section('title', 'Rekapitulasi & Cetak Dokumen')
+@section('title', 'Riwayat & Cetak Dokumen')
 
 @section('content')
 <header class="sticky-top-nav -mx-4 mb-4 flex items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 pb-3 backdrop-blur-xl lg:mx-0 lg:rounded-2xl lg:border">
@@ -9,8 +9,8 @@
         </svg>
     </a>
     <div class="min-w-0 flex-1">
-        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Rekapitulasi & Cetak Dokumen</h1>
-        <p class="text-xs text-slate-500 font-medium truncate">Pantau dan cetak rekapitulasi</p>
+        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Riwayat & Cetak Dokumen</h1>
+        <p class="text-xs text-slate-500 font-medium truncate">Pantau dan cetak riwayat</p>
     </div>
 </header>
 
@@ -94,7 +94,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                         <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-brand transition truncate">Riwayat Presensi</h3>
-                        <p class="text-xs text-slate-500 truncate">Kehadiran, jam masuk, pulang, izin. (Rekap Presensi)</p>
+                        <p class="text-xs text-slate-500 truncate">Kehadiran, jam masuk, pulang, izin. (Riwayat Presensi)</p>
                     </div>
                 </div>
                 <div class="text-slate-400 group-hover:text-brand group-hover:translate-x-0.5 transition shrink-0 ml-2">
@@ -115,7 +115,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                         <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-brand transition truncate">Riwayat Aktivitas</h3>
-                        <p class="text-xs text-slate-500 truncate">Catatan aktivitas harian lengkap. (Rekap Aktivitas)</p>
+                        <p class="text-xs text-slate-500 truncate">Catatan aktivitas harian lengkap. (Riwayat Aktivitas)</p>
                     </div>
                 </div>
                 <div class="text-slate-400 group-hover:text-brand group-hover:translate-x-0.5 transition shrink-0 ml-2">

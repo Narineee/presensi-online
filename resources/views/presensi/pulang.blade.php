@@ -64,16 +64,21 @@
 
         @include('presensi.header', ['title' => $isPulangAwal ? 'Pulang (Sakit / Izin)' : 'Presensi Pulang', 'backUrl' => route('presensi.index')])
 
+        @php
+            $pengaturan = $pengaturan ?? \App\Models\Pengaturan::getPengaturan();
+            $jamBukaPulangTampil = $pengaturan->getJamPulangMulaiFormat('.');
+        @endphp
+
         <div x-show="step === 1" class="space-y-3.5">
             @if ($isPulangAwal)
                 <div class="rounded-3xl glass-card p-4 sm:p-5 shadow-sm space-y-3">
                     <div class="border-b border-slate-200/80 pb-2.5">
                         <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Pulang Sebelum 16.00</h2>
+                            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Pulang Sebelum {{ $jamBukaPulangTampil }}</h2>
                             <span class="rounded-full bg-amber-100 text-amber-900 text-[10px] font-black px-2.5 py-0.5 border border-amber-300">Wajib Pilih</span>
                         </div>
                         <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                            Anda melakukan presensi sebelum jam pulang normal (16.00 WITA). Silakan tentukan alasan kepulangan:
+                            Anda melakukan presensi sebelum jam pulang normal ({{ $jamBukaPulangTampil }} WITA). Silakan tentukan alasan kepulangan:
                         </p>
                     </div>
 

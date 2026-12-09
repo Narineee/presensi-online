@@ -86,13 +86,12 @@ class PresensiController extends Controller
             ->count();
 
         // Cek batasan jam presensi (WITA):
-        // Masuk: mulai 07:30 WITA, lewat 08:00 WITA tercatat terlambat.
-        // Pulang: 16:00 - 18:00 WITA. Lewat 18:00 WITA tidak dapat presensi.
+        $pengaturan = Pengaturan::getPengaturan();
         $now = Carbon::now();
-        $bukaMasuk = $now->copy()->setTime(7, 30, 0);
-        $batasTepatWaktu = $now->copy()->setTime(8, 0, 0);
-        $bukaPulang = $now->copy()->setTime(16, 0, 0);
-        $tutupPresensi = $now->copy()->setTime(18, 0, 0);
+        $bukaMasuk = $pengaturan->getBukaMasukCarbon($now);
+        $batasTepatWaktu = $pengaturan->getBatasMasukCarbon($now);
+        $bukaPulang = $pengaturan->getBukaPulangCarbon($now);
+        $tutupPresensi = $pengaturan->getTutupPresensiCarbon($now);
 
         $timeStatus = [
             'is_before_masuk' => $now->lessThan($bukaMasuk),
@@ -107,7 +106,7 @@ class PresensiController extends Controller
 
         $minTanggalSelesai = HariLibur::getBatasMundurHariKerja(3)->toDateString();
 
-        return view('presensi.kehadiran', compact('user', 'todayPresensi', 'todayTugasLuar', 'riwayat', 'stats', 'hasAktivitasToday', 'countAktivitasToday', 'officeLocation', 'timeStatus', 'minTanggalSelesai'));
+        return view('presensi.kehadiran', compact('user', 'todayPresensi', 'todayTugasLuar', 'riwayat', 'stats', 'hasAktivitasToday', 'countAktivitasToday', 'officeLocation', 'timeStatus', 'minTanggalSelesai', 'pengaturan'));
     }
 
     /**
@@ -238,17 +237,20 @@ class PresensiController extends Controller
             return redirect()->back()->with('error', 'Anda sudah melakukan presensi masuk hari ini.');
         }
 
-        // Batas jam: buka 07.30, tutup 18.00 WITA
+        // Batas jam presensi masuk dan tutup hari
+        $pengaturan = Pengaturan::getPengaturan();
         $jamSekarang = Carbon::now();
-        $bukaMasuk = $jamSekarang->copy()->setTime(7, 30, 0);
-        $tutupHari = $jamSekarang->copy()->setTime(18, 0, 0);
+        $bukaMasuk = $pengaturan->getBukaMasukCarbon($jamSekarang);
+        $tutupHari = $pengaturan->getTutupPresensiCarbon($jamSekarang);
+        $jamBukaMasukStr = $pengaturan->getJamMasukMulaiFormat('.');
+        $jamTutupHariStr = $pengaturan->getJamPulangSelesaiFormat('.');
 
         if ($jamSekarang->lessThan($bukaMasuk)) {
-            return redirect()->back()->with('error', 'Presensi masuk belum dibuka. Presensi masuk dimulai pukul 07.30 WITA.');
+            return redirect()->back()->with('error', "Presensi masuk belum dibuka. Presensi masuk dimulai pukul {$jamBukaMasukStr} WITA.");
         }
 
         if ($jamSekarang->greaterThan($tutupHari)) {
-            return redirect()->back()->with('error', 'Waktu presensi untuk hari ini telah berakhir (pukul 18.00 WITA).');
+            return redirect()->back()->with('error', "Waktu presensi untuk hari ini telah berakhir (pukul {$jamTutupHariStr} WITA).");
         }
 
         $rules = [
@@ -305,10 +307,11 @@ class PresensiController extends Controller
             return redirect()->back()->withInput($inputAman)->with('error', 'Foto presensi gagal disimpan. Silakan ulangi verifikasi wajah.');
         }
 
-        // Hitung keterlambatan (batas 08.00 WITA)
+        // Hitung keterlambatan (mengikuti batas jam masuk standar dari pengaturan)
         $jamSekarang = Carbon::now();
         $jamMasukStr = $jamSekarang->format('H:i:s');
-        $batasMasuk = $jamSekarang->copy()->setTime(8, 0, 0);
+        $batasMasuk = $pengaturan->getBatasMasukCarbon($jamSekarang);
+        $jamBatasMasukStr = $pengaturan->getJamMasukSelesaiFormat('.');
 
         $keteranganTambahan = $request->keterangan;
         $menitTerlambat = 0;
@@ -335,7 +338,7 @@ class PresensiController extends Controller
 
         $pesanSukses = 'Presensi masuk berhasil dicatat pukul '.$jamMasukStr.' WITA.';
         if ($menitTerlambat > 0) {
-            $pesanSukses .= " Tercatat terlambat {$menitTerlambat} menit dari batas 08.00 WITA.";
+            $pesanSukses .= " Tercatat terlambat {$menitTerlambat} menit dari batas {$jamBatasMasukStr} WITA.";
         }
 
         return redirect()->route('presensi.index')->with('success', $pesanSukses);
@@ -485,21 +488,24 @@ class PresensiController extends Controller
             return redirect()->back()->with('error', 'Anda sudah melakukan presensi pulang hari ini.');
         }
 
-        // Batas jam pulang: 16.00 sampai 18.00 WITA (kecuali pulang awal dengan alasan Sakit atau Izin)
+        // Batas jam pulang berdasarkan pengaturan (kecuali pulang awal dengan alasan Sakit atau Izin)
+        $pengaturan = Pengaturan::getPengaturan();
         $jamSekarang = Carbon::now();
-        $bukaPulang = $jamSekarang->copy()->setTime(16, 0, 0);
-        $tutupPulang = $jamSekarang->copy()->setTime(18, 0, 0);
+        $bukaPulang = $pengaturan->getBukaPulangCarbon($jamSekarang);
+        $tutupPulang = $pengaturan->getTutupPresensiCarbon($jamSekarang);
         $isPulangAwal = $jamSekarang->lessThan($bukaPulang);
+        $jamBukaPulangStr = $pengaturan->getJamPulangMulaiFormat('.');
+        $jamTutupPulangStr = $pengaturan->getJamPulangSelesaiFormat('.');
 
         if ($isPulangAwal) {
             $alasan = $request->input('alasan_pulang');
             if (! in_array($alasan, ['Sakit', 'Izin'])) {
-                return redirect()->back()->with('error', 'Presensi pulang belum dibuka. Presensi pulang normal dapat dilakukan pukul 16.00 sampai 18.00 WITA. Silakan pilih alasan Sakit atau Izin jika ingin melakukan presensi pulang sebelum pukul 16.00 WITA.');
+                return redirect()->back()->with('error', "Presensi pulang belum dibuka. Presensi pulang normal dapat dilakukan pukul {$jamBukaPulangStr} sampai {$jamTutupPulangStr} WITA. Silakan pilih alasan Sakit atau Izin jika ingin melakukan presensi pulang sebelum pukul {$jamBukaPulangStr} WITA.");
             }
         }
 
         if ($jamSekarang->greaterThan($tutupPulang)) {
-            return redirect()->back()->with('error', 'Batas waktu presensi pulang telah berakhir (pukul 18.00 WITA).');
+            return redirect()->back()->with('error', "Batas waktu presensi pulang telah berakhir (pukul {$jamTutupPulangStr} WITA).");
         }
 
         // Wajib mengisi aktivitas harian dulu
@@ -527,9 +533,9 @@ class PresensiController extends Controller
             'lokasi_keluar.required' => 'Titik lokasi GPS kepulangan wajib terdeteksi.',
             'foto_keluar.required' => 'Foto selfie pulang wajib diambil.',
             'face_descriptor.required' => 'Verifikasi wajah belum selesai. Silakan ulangi.',
-            'alasan_pulang.required' => 'Kategori alasan pulang sebelum pukul 16.00 (Sakit atau Izin) wajib dipilih.',
+            'alasan_pulang.required' => "Kategori alasan pulang sebelum pukul {$jamBukaPulangStr} (Sakit atau Izin) wajib dipilih.",
             'alasan_pulang.in' => 'Kategori kepulangan harus berupa Sakit atau Izin.',
-            'keterangan_keluar.required' => 'Alasan kepulangan sebelum pukul 16.00 wajib diisi.',
+            'keterangan_keluar.required' => "Alasan kepulangan sebelum pukul {$jamBukaPulangStr} wajib diisi.",
             'keterangan_keluar.max' => 'Alasan kepulangan maksimal 255 karakter.',
         ]);
 
@@ -995,12 +1001,14 @@ class PresensiController extends Controller
             return redirect()->route('presensi.index')->with('error', 'Presensi pulang tidak tersedia saat ini.');
         }
 
+        $pengaturan = Pengaturan::getPengaturan();
         $now = Carbon::now();
-        $bukaPulang = $now->copy()->setTime(16, 0, 0);
-        $tutupPulang = $now->copy()->setTime(18, 0, 0);
+        $bukaPulang = $pengaturan->getBukaPulangCarbon($now);
+        $tutupPulang = $pengaturan->getTutupPresensiCarbon($now);
+        $jamTutupPulangStr = $pengaturan->getJamPulangSelesaiFormat('.');
 
         if ($now->greaterThan($tutupPulang)) {
-            return redirect()->route('presensi.index')->with('error', 'Batas waktu presensi pulang telah berakhir (pukul 18.00 WITA).');
+            return redirect()->route('presensi.index')->with('error', "Batas waktu presensi pulang telah berakhir (pukul {$jamTutupPulangStr} WITA).");
         }
 
         $isPulangAwal = $now->lessThan($bukaPulang);
@@ -1011,6 +1019,6 @@ class PresensiController extends Controller
         $cekRadius = $presensi->mode_kerja === 'onsite' && ! $isTL;   // sama dengan logika storeKeluar
         $officeLocation = $this->getOfficeLocation($user);
 
-        return view('presensi.pulang', compact('hasAktivitas', 'cekRadius', 'officeLocation', 'isPulangAwal'));
+        return view('presensi.pulang', compact('hasAktivitas', 'cekRadius', 'officeLocation', 'isPulangAwal', 'pengaturan'));
     }
 }

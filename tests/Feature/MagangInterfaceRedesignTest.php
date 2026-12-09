@@ -74,11 +74,11 @@ class MagangInterfaceRedesignTest extends TestCase
         $response = $this->actingAs($this->userMagang)->get(route('magang.rekap'));
 
         $response->assertStatus(200);
-        $response->assertSee('Rekapitulasi &amp; Cetak Dokumen', false);
+        $response->assertSee('Riwayat &amp; Cetak Dokumen', false);
         $response->assertSee('Kehadiran');
         $response->assertSee('Jam Magang');
-        $response->assertSee('Rekap Presensi');
-        $response->assertSee('Rekap Aktivitas');
+        $response->assertSee('Riwayat Presensi');
+        $response->assertSee('Riwayat Aktivitas');
         $response->assertSee('Lembar nilai magang');
     }
 

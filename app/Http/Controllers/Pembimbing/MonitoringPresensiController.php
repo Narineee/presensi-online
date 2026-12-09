@@ -171,7 +171,8 @@ class MonitoringPresensiController extends Controller
         $catatanPulang = null;
         if (! $isIzin) {
             $catatanPulang = $p->catatan_pulang;
-            if (! $catatanPulang && $p->jam_keluar && $p->jam_keluar < '16:00:00') {
+            $jamPulangBatas = Pengaturan::getPengaturan()->jam_pulang_mulai ?? '16:00:00';
+            if (! $catatanPulang && $p->jam_keluar && $p->jam_keluar < $jamPulangBatas) {
                 $rawKet = (string) $p->keterangan;
                 if (preg_match('/\|\s*Pulang:\s*([^|]+)/i', $rawKet, $m)) {
                     $catatanPulang = trim($m[1]);

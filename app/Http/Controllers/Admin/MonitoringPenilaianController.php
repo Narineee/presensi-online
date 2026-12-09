@@ -9,6 +9,7 @@ use App\Models\Magang;
 use App\Models\Pembimbing;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
+use App\Models\RiwayatKepalaDinas;
 use App\Services\PdfService;
 use App\Services\PresensiScoreService;
 use Illuminate\Http\Request;
@@ -87,6 +88,9 @@ class MonitoringPenilaianController extends Controller
         $belumDinilai = $totalMagang - $sudahDinilai;
         $rataRataNilai = Penilaian::avg('total_nilai');
 
+        RiwayatKepalaDinas::ensureSynced(Pengaturan::getPengaturan());
+        $riwayatPimpinan = RiwayatKepalaDinas::orderByDesc('is_aktif')->orderByDesc('id')->get();
+
         return view('admin.penilaian.index', compact(
             'magangList',
             'divisiList',
@@ -94,7 +98,8 @@ class MonitoringPenilaianController extends Controller
             'totalMagang',
             'sudahDinilai',
             'belumDinilai',
-            'rataRataNilai'
+            'rataRataNilai',
+            'riwayatPimpinan'
         ));
     }
 

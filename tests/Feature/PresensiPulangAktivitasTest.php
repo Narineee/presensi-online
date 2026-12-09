@@ -493,7 +493,7 @@ class PresensiPulangAktivitasTest extends TestCase
     public function test_cannot_presensi_masuk_after_1800_wita(): void
     {
         $user = $this->createMagangUser();
-        Carbon::setTestNow(Carbon::parse('2026-09-19 18:05:00', 'Asia/Makassar'));
+        Carbon::setTestNow(Carbon::parse('2026-09-19 18:35:00', 'Asia/Makassar'));
 
         $response = $this->actingAs($user)
             ->from(route('presensi.index'))
@@ -574,7 +574,7 @@ class PresensiPulangAktivitasTest extends TestCase
             'status' => 'pending',
         ]);
 
-        Carbon::setTestNow(Carbon::parse('2026-09-19 18:05:00', 'Asia/Makassar'));
+        Carbon::setTestNow(Carbon::parse('2026-09-19 18:35:00', 'Asia/Makassar'));
 
         $response = $this->actingAs($user)
             ->from(route('presensi.index'))

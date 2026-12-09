@@ -87,8 +87,8 @@ class RekapitulasiEmpatPilarTest extends TestCase
         $response = $this->actingAs($this->userMagang)->get(route('magang.rekap'));
 
         $response->assertStatus(200);
-        $response->assertSee('Rekapitulasi &amp; Cetak Dokumen', false);
-        $response->assertSee('Pantau dan cetak rekapitulasi');
+        $response->assertSee('Riwayat &amp; Cetak Dokumen', false);
+        $response->assertSee('Pantau dan cetak riwayat');
         $response->assertSee('Kehadiran');
         $response->assertSee('Jam Magang');
         $response->assertSee('Progres periode');
@@ -117,10 +117,10 @@ class RekapitulasiEmpatPilarTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('Rekap Presensi Anda');
+        $response->assertSee('Riwayat Presensi Anda');
         $response->assertSee('Riwayat Presensi Saya');
         $response->assertSee('Terapkan Filter');
-        $response->assertSee('Cetak Rekapitulasi');
+        $response->assertSee('🖨️ Cetak');
         $response->assertSee('07:50 WITA');
     }
 
@@ -152,13 +152,13 @@ class RekapitulasiEmpatPilarTest extends TestCase
         $response = $this->actingAs($this->userMagang)->get(route('aktivitas.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Rekap Aktivitas Harian Anda');
+        $response->assertSee('Riwayat Aktivitas Harian Anda');
         $response->assertSee('TOTAL AKTIVITAS');
         $response->assertSee('DISETUJUI');
         $response->assertSee('MENUNGGU');
         $response->assertSee('PERLU REVISI');
         $response->assertSee('Riwayat Aktivitas Saya');
-        $response->assertSee('Cetak Rekapitulasi');
+        $response->assertSee('🖨️ Cetak');
         $response->assertSee('Pembuatan Halaman Rekap Hub');
     }
 

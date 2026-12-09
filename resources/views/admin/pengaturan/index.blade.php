@@ -7,20 +7,19 @@
 
     <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center gap-2">
-                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Pengaturan Aplikasi</h1>
-                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                    Konfigurasi Sistem
-                </span>
-            </div>
-            <p class="text-sm text-slate-500 mt-1">
-                Kelola data identitas instansi dan data Ketua / Kepala Dinas (pimpinan tertinggi) untuk penandatanganan dokumen dan rekap laporan.
-            </p>
-        </div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Pengaturan Aplikasi</h1>
+        <a
+            href="{{ route('admin.jam-presensi.index') }}"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition"
+        >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Ketentuan Jam Presensi</span>
+        </a>
     </div>
 
-    <!-- Alert Notifikasi Sukses -->
+    <!-- Alert Notifikasi Sukses / Error -->
     @if(session('success'))
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 flex items-start gap-3 shadow-xs">
             <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -30,6 +29,15 @@
                 <p class="text-xs font-bold text-emerald-900">Berhasil Disimpan!</p>
                 <p class="text-xs text-emerald-700 mt-0.5">{{ session('success') }}</p>
             </div>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 flex items-start gap-3 shadow-xs">
+            <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 8.25h.008v.008H12v-.008z" />
+            </svg>
+            <p class="text-xs font-semibold text-rose-800 mt-0.5">{{ session('error') }}</p>
         </div>
     @endif
 
@@ -60,16 +68,10 @@
             <div class="lg:col-span-2 space-y-6">
 
                 <!-- KARTU 1: Data Ketua Dinas / Pimpinan Tertinggi -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-7 space-y-6">
-                    <div class="flex items-start justify-between pb-4 border-b border-slate-100">
-                        <div>
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Pimpinan Tertinggi</span>
-                            <h2 class="text-base font-bold text-slate-900 mt-0.5">Data Ketua / Kepala Dinas</h2>
-                            <p class="text-xs text-slate-500 mt-0.5">
-                                Pejabat pimpinan utama instansi yang berwenang menandatangani dan mengesahkan berkas akhir.
-                            </p>
-                        </div>
-                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-7 space-y-5">
+                    <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+                        <h2 class="text-base font-bold text-slate-900">Data Ketua / Kepala Dinas</h2>
+                        <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
                             </svg>
@@ -91,7 +93,6 @@
                                 required
                                 class="w-full px-4 py-2.5 rounded-xl border {{ $errors->has('nama_kepala_dinas') ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-sm text-slate-800 font-medium transition"
                             >
-                            <p class="text-[11px] text-slate-400 mt-1">Lengkap dengan gelar akademik maupun kebangsawanan.</p>
                             @error('nama_kepala_dinas')
                                 <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
                             @enderror
@@ -174,16 +175,10 @@
                 </div>
 
                 <!-- KARTU 2: Identitas Instansi & Sistem -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-7 space-y-6">
-                    <div class="flex items-start justify-between pb-4 border-b border-slate-100">
-                        <div>
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Organisasi & Instansi</span>
-                            <h2 class="text-base font-bold text-slate-900 mt-0.5">Identitas Instansi & Aplikasi</h2>
-                            <p class="text-xs text-slate-500 mt-0.5">
-                                Nama instansi, nama sistem, serta alamat dan kontak resmi yang tertera pada dokumen.
-                            </p>
-                        </div>
-                        <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-7 space-y-5">
+                    <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+                        <h2 class="text-base font-bold text-slate-900">Identitas Instansi &amp; Aplikasi</h2>
+                        <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.333A48.243 48.243 0 0012 9.75c-2.551 0-5.056.2-7.5.583V21h15z" />
                             </svg>
@@ -327,10 +322,6 @@
                         <span>Pratinjau Tanda Tangan</span>
                     </div>
 
-                    <p class="text-[11px] text-slate-500 leading-relaxed">
-                        Tampilan tanda tangan resmi Kepala Dinas saat dicetak pada lembar pengesahan atau dokumen dinas:
-                    </p>
-
                     <!-- Mock Kartu Tanda Tangan Dokumen -->
                     <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/70 text-center space-y-12">
                         <div>
@@ -357,38 +348,73 @@
                             </p>
                         </div>
                     </div>
-
-                    <div class="text-[11px] text-slate-400 bg-blue-50/50 p-3 rounded-xl border border-blue-100 flex items-start gap-2">
-                        <svg class="w-4 h-4 text-blue-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-                        </svg>
-                        <span>Pratinjau di atas diperbarui secara langsung (real-time) saat Anda mengetik di formulir samping.</span>
-                    </div>
-                </div>
-
-                <!-- Informasi Bantuan & Panduan -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-3">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Panduan Pengaturan</h3>
-                    <ul class="text-xs text-slate-600 space-y-2 leading-relaxed">
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 mt-1.5"></span>
-                            <span><strong>Ketua / Kepala Dinas</strong> adalah jabatan pimpinan tertinggi instansi yang menaungi seluruh divisi dan unit magang.</span>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 mt-1.5"></span>
-                            <span>Apabila terjadi mutasi atau pergantian pimpinan, cukup perbarui nama dan NIP di halaman ini tanpa perlu mengubah kode program.</span>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 mt-1.5"></span>
-                            <span>Data pimpinan sub-bagian / divisi teknis tetap dapat dikelola secara terpisah melalui menu <strong>Divisi / Sub-Bagian</strong>.</span>
-                        </li>
-                    </ul>
                 </div>
 
             </div>
 
         </div>
     </form>
+
+    <!-- Riwayat Kepala Dinas -->
+    @if(isset($riwayatPimpinan) && $riwayatPimpinan->isNotEmpty())
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h2 class="text-base font-bold text-slate-900">Riwayat Kepala Dinas</h2>
+                <span class="text-xs font-semibold text-slate-500">{{ $riwayatPimpinan->count() }} Pejabat</span>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                @foreach($riwayatPimpinan as $riwayat)
+                    <div class="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-slate-900">{{ $riwayat->nama_kepala_dinas }}</span>
+                                @if($riwayat->is_aktif)
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        Aktif
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-slate-600">
+                                {{ $riwayat->jabatan_kepala_dinas }}
+                                @if($riwayat->pangkat_golongan)
+                                    &bull; {{ $riwayat->pangkat_golongan }}
+                                @endif
+                            </p>
+                            <p class="text-xs text-slate-500">
+                                NIP. {{ $riwayat->nip_kepala_dinas ?: '-' }}
+                                &bull;
+                                {{ $riwayat->mulai_menjabat_at ? $riwayat->mulai_menjabat_at->locale('id')->isoFormat('D MMM Y') : 'Periode Sebelumnya' }}
+                                &ndash;
+                                {{ $riwayat->selesai_menjabat_at ? $riwayat->selesai_menjabat_at->locale('id')->isoFormat('D MMM Y') : 'Sekarang' }}
+                            </p>
+                        </div>
+
+                        @if(! $riwayat->is_aktif)
+                            <div class="flex items-center gap-2 shrink-0">
+                                <form action="{{ route('admin.pengaturan.riwayat.aktifkan', $riwayat) }}" method="POST" onsubmit="return confirm('Aktifkan kembali {{ $riwayat->nama_kepala_dinas }} sebagai Kepala Dinas?');">
+                                    @csrf
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition cursor-pointer">
+                                        Pakai Kembali
+                                    </button>
+                                </form>
+
+                                <form action="{{ route('admin.pengaturan.riwayat.destroy', $riwayat) }}" method="POST" onsubmit="return confirm('Hapus riwayat {{ $riwayat->nama_kepala_dinas }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer" title="Hapus Riwayat">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                        </svg>
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
 </div>
 @endsection

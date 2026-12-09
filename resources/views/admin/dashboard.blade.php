@@ -221,6 +221,28 @@
                     <span class="text-emerald-600 font-bold">&rarr;</span>
                 </a>
 
+                <a href="{{ route('admin.jam-presensi.index') }}" class="p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 transition flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-[11px]">🕒</span>
+                        <div>
+                            <span class="font-bold text-slate-900 block">Ketentuan Jam Presensi &amp; Jam Kerja</span>
+                            <span class="text-[10px] text-slate-500">Atur jam masuk, batas terlambat, jam pulang normal &amp; tutup</span>
+                        </div>
+                    </div>
+                    <span class="text-indigo-600 font-bold">&rarr;</span>
+                </a>
+
+                <a href="{{ route('admin.sertifikat.index') }}" class="p-3 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-[11px]">📜</span>
+                        <div>
+                            <span class="font-bold text-slate-900 block">Template Sertifikat Per-Periode</span>
+                            <span class="text-[10px] text-slate-500">Ganti background sertifikat tahunan &amp; isolasi antar-tahun</span>
+                        </div>
+                    </div>
+                    <span class="text-blue-600 font-bold">&rarr;</span>
+                </a>
+
                 <a href="{{ route('admin.pengaturan.index') }}" class="p-3 rounded-2xl border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition flex items-center justify-between text-xs">
                     <div class="flex items-center gap-3">
                         <span class="w-7 h-7 rounded-lg bg-slate-800 text-white flex items-center justify-center font-bold text-[11px]">⚙️</span>

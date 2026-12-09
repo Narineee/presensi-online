@@ -389,8 +389,9 @@ class RekapPembimbingPeriodeTest extends TestCase
             'format' => 'html',
         ]));
         $respPresensi->assertOk();
-        $respPresensi->assertSee('Ahmad Pembina');
-        $respPresensi->assertSee('Rina Pembina');
+        $respPresensi->assertSee('1. Ahmad Pembina');
+        $respPresensi->assertSee('2. Rina Pembina');
+        $respPresensi->assertDontSee('NIP:');
 
         // Admin Aktivitas Cetak
         $respAktivitas = $this->actingAs($admin)->get(route('admin.aktivitas.cetak', [

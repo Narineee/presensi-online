@@ -255,11 +255,11 @@
             <div class="space-y-12">
                 <div>
                     <p class="text-slate-500">{{ $pengaturan->kota_surat ?? 'Banjarbaru' }}, {{ $penilaian->created_at ? $penilaian->created_at->isoFormat('D MMMM Y') : \Carbon\Carbon::now()->isoFormat('D MMMM Y') }}</p>
-                    <p class="font-bold text-slate-800 text-xs">{{ $bidangTtdPenilaian->jabatan_pimpinan ?? ($pengaturan->jabatan_kepala_dinas ?? 'Kepala Bidang') }}</p>
+                    <p class="font-bold text-slate-800 text-xs">{{ $bidangTtdPenilaian->jabatan_pimpinan ?? ($penilaian->magang?->penandatangan_jabatan_sertifikat ?? ($pengaturan->jabatan_kepala_dinas ?? 'Kepala Bidang')) }}</p>
                 </div>
                 <div>
-                    <p class="font-bold text-slate-900 underline text-xs sm:text-sm">{{ $bidangTtdPenilaian->nama_pimpinan ?? ($pengaturan->nama_kepala_dinas ?? '-') }}</p>
-                    <p class="text-slate-500 text-[11px]">NIP. {{ $bidangTtdPenilaian->nip_pimpinan ?? ($pengaturan->nip_kepala_dinas ?? '-') }}</p>
+                    <p class="font-bold text-slate-900 underline text-xs sm:text-sm">{{ $bidangTtdPenilaian->nama_pimpinan ?? ($penilaian->magang?->penandatangan_nama_sertifikat ?? ($pengaturan->nama_kepala_dinas ?? '-')) }}</p>
+                    <p class="text-slate-500 text-[11px]">NIP. {{ $bidangTtdPenilaian->nip_pimpinan ?? ($penilaian->magang?->penandatangan_nip_sertifikat ?? ($pengaturan->nip_kepala_dinas ?? '-')) }}</p>
                     <p class="text-slate-400 text-[10px]">{{ $bidangTtdPenilaian->nama_divisi ?? ($pengaturan->nama_instansi ?? 'Instansi') }}</p>
                 </div>
             </div>

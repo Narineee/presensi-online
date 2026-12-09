@@ -72,9 +72,14 @@
             </dl>
 
             <div class="mt-4 flex gap-2">
+                @php
+                    $pengaturan = $pengaturan ?? \App\Models\Pengaturan::getPengaturan();
+                    $jamBukaMasukTampil = $pengaturan->getJamMasukMulaiFormat('.');
+                    $jamBukaPulangTampil = $pengaturan->getJamPulangMulaiFormat('.');
+                @endphp
                 @if (! $sudahMasuk)
                     @if ($timeStatus['is_before_masuk'])
-                        <p class="flex-1 rounded-2xl bg-white/15 px-4 py-3 text-center text-xs sm:text-sm font-semibold backdrop-blur-sm">Presensi dibuka pukul 07.30 WITA</p>
+                        <p class="flex-1 rounded-2xl bg-white/15 px-4 py-3 text-center text-xs sm:text-sm font-semibold backdrop-blur-sm">Presensi dibuka pukul {{ $jamBukaMasukTampil }} WITA</p>
                     @elseif ($timeStatus['is_after_tutup'])
                         <p class="flex-1 rounded-2xl bg-white/15 px-4 py-3 text-center text-xs sm:text-sm font-semibold backdrop-blur-sm">Presensi hari ini sudah ditutup</p>
                     @else
@@ -92,7 +97,7 @@
                         @if ($hasAktivitasToday)
                             <a href="{{ route('presensi.pulang.form') }}" class="flex-1 rounded-2xl bg-amber-400 hover:bg-amber-300 px-3 py-2.5 text-center text-sm font-black text-[#0F1850] shadow-md transition active:scale-[0.99]">
                                 Pulang (Sakit / Izin)
-                                <span class="block text-[10px] font-bold text-[#0F1850]/80 mt-0.5 truncate">Sebelum pukul 16.00</span>
+                                <span class="block text-[10px] font-bold text-[#0F1850]/80 mt-0.5 truncate">Sebelum pukul {{ $jamBukaPulangTampil }}</span>
                             </a>
                         @else
                             <div class="flex-1 rounded-2xl bg-white/20 px-3 py-2.5 text-center text-sm font-extrabold text-white/90 backdrop-blur-sm">
@@ -152,7 +157,7 @@
     <div>
         <div class="mb-2 flex items-center justify-between">
             <h2 class="text-base font-extrabold text-slate-900">Ringkasan {{ now()->locale('id')->isoFormat('MMMM') }}</h2>
-            <a href="{{ route('magang.rekap') }}" class="text-xs sm:text-sm font-bold text-brand hover:underline">Lihat rekap</a>
+            <a href="{{ route('magang.rekap') }}" class="text-xs sm:text-sm font-bold text-brand hover:underline">Lihat riwayat</a>
         </div>
         <div class="rounded-3xl glass-card p-4 shadow-xs">
             <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3">
@@ -172,7 +177,7 @@
             <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between">
                 <a href="{{ route('presensi.riwayat') }}" class="text-xs font-bold text-slate-600 hover:text-brand transition">Lihat Riwayat &rarr;</a>
                 <a href="{{ route('presensi.cetak', ['bulan' => request('bulan', date('Y-m'))]) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition">
-                    <span>🖨️ Cetak Rekap</span>
+                    <span>🖨️ Cetak</span>
                 </a>
             </div>
         </div>
@@ -182,7 +187,8 @@
     <div>
         <h2 class="mb-2 text-base font-extrabold text-slate-900">Alur hari ini</h2>
         @php
-            $isTerlambat = $sudahMasuk && ($todayPresensi->jam_masuk > '08:00:00' || stripos((string) $todayPresensi->keterangan, 'terlambat') !== false);
+            $batasMasukTime = $pengaturan->jam_masuk_selesai ?? '08:00:00';
+            $isTerlambat = $sudahMasuk && ($todayPresensi->jam_masuk > $batasMasukTime || stripos((string) $todayPresensi->keterangan, 'terlambat') !== false);
             if (! $sudahMasuk) {
                 $subMasuk = 'Belum melakukan presensi';
             } else {
@@ -192,7 +198,7 @@
                     } else {
                         $tglStr = $todayPresensi->tanggal ? (is_string($todayPresensi->tanggal) ? $todayPresensi->tanggal : $todayPresensi->tanggal->format('Y-m-d')) : date('Y-m-d');
                         $jamMasuk = \Carbon\Carbon::parse($tglStr.' '.$todayPresensi->jam_masuk);
-                        $batasMasuk = \Carbon\Carbon::parse($tglStr.' 08:00:00');
+                        $batasMasuk = \Carbon\Carbon::parse($tglStr.' '.$batasMasukTime);
                         $menitTerlambat = max(1, (int) ceil($batasMasuk->diffInSeconds($jamMasuk) / 60));
                     }
                     $labelMasuk = "Terlambat {$menitTerlambat} menit";
@@ -218,7 +224,7 @@
                 }
             } else {
                 $subPulang = $hasAktivitasToday
-                    ? ($timeStatus['is_before_pulang'] ? 'Bisa pulang normal 16.00 atau Sakit/Izin' : 'Waktu presensi pulang dibuka')
+                    ? ($timeStatus['is_before_pulang'] ? "Bisa pulang normal {$jamBukaPulangTampil} atau Sakit/Izin" : 'Waktu presensi pulang dibuka')
                     : 'Tersedia setelah aktivitas diisi';
             }
 

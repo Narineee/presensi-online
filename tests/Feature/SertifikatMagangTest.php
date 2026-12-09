@@ -85,7 +85,7 @@ class SertifikatMagangTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Sertifikat Belum Diterbitkan');
         $response->assertSee('Pembimbing lapangan belum menginput evaluasi nilai akhir');
-        $response->assertSee('Kembali ke Rekap');
+        $response->assertSee('Kembali ke Riwayat');
         $response->assertDontSee('Predikat Kelulusan');
     }
 

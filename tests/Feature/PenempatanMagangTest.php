@@ -7,6 +7,7 @@ use App\Models\Magang;
 use App\Models\Pembimbing;
 use App\Models\PenempatanMagang;
 use App\Models\Pengguna;
+use App\Models\Penilaian;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -101,7 +102,7 @@ class PenempatanMagangTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Riwayat Penempatan Divisi');
         $response->assertSee('Andi Wijaya');
-        $response->assertSee('+ Tambah Penempatan');
+        $response->assertSee('Tambah Penempatan');
     }
 
     public function test_admin_can_add_penempatan_divisi_within_periode_magang(): void
@@ -325,5 +326,251 @@ class PenempatanMagangTest extends TestCase
         $this->assertDatabaseMissing('penempatan_magang', [
             'id' => $penempatan->id,
         ]);
+    }
+
+    public function test_admin_can_rotate_placement_within_internship_period_and_auto_stop_old_placement(): void
+    {
+        $userPembimbingBaru = Pengguna::create([
+            'username' => 'pembimbing_baru',
+            'password' => 'secret123',
+            'role' => 'pembimbing',
+            'is_active' => true,
+        ]);
+
+        $pembimbingBaru = Pembimbing::create([
+            'pengguna_id' => $userPembimbingBaru->id,
+            'divisi_id' => $this->divisiB->id,
+            'nip' => '198201012006011002',
+            'nama_lengkap' => 'Pembimbing Dua',
+            'jabatan' => 'Kepala Seksi B',
+            'no_hp' => '081234567891',
+        ]);
+
+        $magangUser = Pengguna::create([
+            'username' => 'siti_rotasi',
+            'password' => 'secret123',
+            'role' => 'magang',
+            'is_active' => true,
+        ]);
+
+        // Periode magang 1 Sep - 30 Nov
+        $magangRotasi = Magang::create([
+            'pengguna_id' => $magangUser->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'divisi_id' => $this->divisiA->id,
+            'nama_lengkap' => 'Siti Nurhaliza',
+            'no_induk' => '2026099',
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2026-11-30',
+            'status' => 'aktif',
+        ]);
+
+        // Penempatan awal mencakup seluruh periode magang (1 Sep - 30 Nov)
+        $penempatanAwal = PenempatanMagang::create([
+            'magang_id' => $magangRotasi->id,
+            'divisi_id' => $this->divisiA->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2026-11-30',
+        ]);
+
+        // Rotasi ke Divisi B mulai 15 Okt s/d 30 Nov dengan otomatis_rotasi = 1
+        $response = $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $magangRotasi->id),
+            [
+                'pembimbing_id' => $pembimbingBaru->id,
+                'divisi_id' => $this->divisiB->id,
+                'tanggal_mulai' => '2026-10-15',
+                'tanggal_selesai' => '2026-11-30',
+                'otomatis_rotasi' => '1',
+            ]
+        );
+
+        $response->assertRedirect(route('admin.magang.show', ['magang' => $magangRotasi->id, 'tab' => 'penempatan']));
+        $response->assertSessionHasNoErrors();
+
+        // Penempatan lama otomatis berhenti sehari sebelum penempatan baru (14 Okt)
+        $penempatanAwal->refresh();
+        $this->assertEquals('2026-09-01', $penempatanAwal->tanggal_mulai->format('Y-m-d'));
+        $this->assertEquals('2026-10-14', $penempatanAwal->tanggal_selesai->format('Y-m-d'));
+
+        // Penempatan baru berjalan 15 Okt - 30 Nov
+        $penempatanBaru = PenempatanMagang::where('magang_id', $magangRotasi->id)
+            ->where('divisi_id', $this->divisiB->id)
+            ->first();
+        $this->assertNotNull($penempatanBaru);
+        $this->assertEquals('2026-10-15', $penempatanBaru->tanggal_mulai->format('Y-m-d'));
+        $this->assertEquals('2026-11-30', $penempatanBaru->tanggal_selesai->format('Y-m-d'));
+        $this->assertEquals($pembimbingBaru->id, $penempatanBaru->pembimbing_id);
+
+        // Verifikasi resolusi tanggal
+        $this->assertEquals($this->divisiA->id, $magangRotasi->getDivisiAt('2026-10-14')->id);
+        $this->assertEquals($this->divisiB->id, $magangRotasi->getDivisiAt('2026-10-15')->id);
+    }
+
+    public function test_rotation_cannot_exceed_internship_period_bounds(): void
+    {
+        PenempatanMagang::create([
+            'magang_id' => $this->magang->id,
+            'divisi_id' => $this->divisiA->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'tanggal_mulai' => '2027-01-01',
+            'tanggal_selesai' => '2027-06-30',
+        ]);
+
+        // Coba rotasi melewati akhir periode magang (2027-06-30)
+        $response = $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $this->magang->id),
+            [
+                'divisi_id' => $this->divisiB->id,
+                'tanggal_mulai' => '2027-04-01',
+                'tanggal_selesai' => '2027-07-15',
+                'otomatis_rotasi' => '1',
+            ]
+        );
+
+        $response->assertSessionHasErrors(['tanggal_selesai']);
+        $this->assertDatabaseCount('penempatan_magang', 1);
+    }
+
+    public function test_rotation_syncs_default_divisi_and_pembimbing_when_active_today(): void
+    {
+        Carbon::setTestNow('2027-03-10');
+
+        try {
+            $userPembimbingBaru = Pengguna::create([
+                'username' => 'pembimbing_hari_ini',
+                'password' => 'secret123',
+                'role' => 'pembimbing',
+                'is_active' => true,
+            ]);
+
+            $pembimbingBaru = Pembimbing::create([
+                'pengguna_id' => $userPembimbingBaru->id,
+                'divisi_id' => $this->divisiB->id,
+                'nip' => '198301012007011003',
+                'nama_lengkap' => 'Pembimbing Aktif',
+                'jabatan' => 'Kepala Seksi',
+                'no_hp' => '081234567892',
+            ]);
+
+            $penempatanAwal = PenempatanMagang::create([
+                'magang_id' => $this->magang->id,
+                'divisi_id' => $this->divisiA->id,
+                'pembimbing_id' => $this->pembimbing->id,
+                'tanggal_mulai' => '2027-01-01',
+                'tanggal_selesai' => '2027-06-30',
+            ]);
+
+            // Pindah mulai hari ini (2027-03-10)
+            $response = $this->actingAs($this->admin)->post(
+                route('admin.magang.penempatan.store', $this->magang->id),
+                [
+                    'pembimbing_id' => $pembimbingBaru->id,
+                    'divisi_id' => $this->divisiB->id,
+                    'tanggal_mulai' => '2027-03-10',
+                    'tanggal_selesai' => '2027-06-30',
+                    'otomatis_rotasi' => '1',
+                ]
+            );
+
+            $response->assertSessionHasNoErrors();
+
+            $this->assertEquals('2027-03-09', $penempatanAwal->fresh()->tanggal_selesai->format('Y-m-d'));
+            $this->assertEquals($this->divisiB->id, $this->magang->fresh()->divisi_id);
+            $this->assertEquals($pembimbingBaru->id, $this->magang->fresh()->pembimbing_id);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_rotation_rejects_overwriting_placement_that_already_has_evaluation(): void
+    {
+        $penempatanAwal = PenempatanMagang::create([
+            'magang_id' => $this->magang->id,
+            'divisi_id' => $this->divisiA->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'tanggal_mulai' => '2027-01-01',
+            'tanggal_selesai' => '2027-06-30',
+        ]);
+
+        Penilaian::create([
+            'magang_id' => $this->magang->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'penempatan_magang_id' => $penempatanAwal->id,
+            'total_nilai' => 88,
+        ]);
+
+        // Coba timpa penuh dari tanggal mulai yang sama (2027-01-01)
+        $response = $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $this->magang->id),
+            [
+                'divisi_id' => $this->divisiB->id,
+                'tanggal_mulai' => '2027-01-01',
+                'tanggal_selesai' => '2027-06-30',
+                'otomatis_rotasi' => '1',
+            ]
+        );
+
+        $response->assertSessionHasErrors(['tanggal_mulai']);
+        $this->assertDatabaseHas('penempatan_magang', ['id' => $penempatanAwal->id]);
+    }
+
+    public function test_multiple_rotations_and_same_start_day_replacement_without_evaluation(): void
+    {
+        $penempatanAwal = PenempatanMagang::create([
+            'magang_id' => $this->magang->id,
+            'divisi_id' => $this->divisiA->id,
+            'pembimbing_id' => $this->pembimbing->id,
+            'tanggal_mulai' => '2027-01-01',
+            'tanggal_selesai' => '2027-06-30',
+        ]);
+
+        // Rotasi 1: mulai 1 Mar -> Divisi B (1 Jan - 28 Feb tetap di Divisi A)
+        $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $this->magang->id),
+            [
+                'divisi_id' => $this->divisiB->id,
+                'tanggal_mulai' => '2027-03-01',
+                'tanggal_selesai' => '2027-06-30',
+                'otomatis_rotasi' => '1',
+            ]
+        )->assertSessionHasNoErrors();
+
+        // Rotasi 2: mulai 1 Mei -> Divisi C (1 Mar - 30 Apr tetap di Divisi B)
+        $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $this->magang->id),
+            [
+                'divisi_id' => $this->divisiC->id,
+                'tanggal_mulai' => '2027-05-01',
+                'tanggal_selesai' => '2027-06-30',
+                'otomatis_rotasi' => '1',
+            ]
+        )->assertSessionHasNoErrors();
+
+        // Ganti unit pada tanggal mulai yang sama (1 Mei -> balik ke Divisi A karena belum ada penilaian)
+        $this->actingAs($this->admin)->post(
+            route('admin.magang.penempatan.store', $this->magang->id),
+            [
+                'divisi_id' => $this->divisiA->id,
+                'tanggal_mulai' => '2027-05-01',
+                'tanggal_selesai' => '2027-06-30',
+                'otomatis_rotasi' => '1',
+            ]
+        )->assertSessionHasNoErrors();
+
+        $placements = PenempatanMagang::where('magang_id', $this->magang->id)
+            ->orderBy('tanggal_mulai')
+            ->get();
+
+        $this->assertCount(3, $placements);
+        $this->assertEquals('2027-01-01', $placements[0]->tanggal_mulai->format('Y-m-d'));
+        $this->assertEquals('2027-02-28', $placements[0]->tanggal_selesai->format('Y-m-d'));
+        $this->assertEquals('2027-03-01', $placements[1]->tanggal_mulai->format('Y-m-d'));
+        $this->assertEquals('2027-04-30', $placements[1]->tanggal_selesai->format('Y-m-d'));
+        $this->assertEquals('2027-05-01', $placements[2]->tanggal_mulai->format('Y-m-d'));
+        $this->assertEquals('2027-06-30', $placements[2]->tanggal_selesai->format('Y-m-d'));
+        $this->assertEquals($this->divisiA->id, $placements[2]->divisi_id);
+        $this->assertEquals($penempatanAwal->id, $placements[0]->id);
     }
 }

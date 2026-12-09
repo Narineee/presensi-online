@@ -9,6 +9,7 @@ use App\Models\HariLibur;
 use App\Models\Magang;
 use App\Models\PenempatanMagang;
 use App\Models\PengajuanIzin;
+use App\Models\Pengaturan;
 use App\Models\Presensi;
 use App\Models\RencanaKerja;
 use Carbon\Carbon;
@@ -365,7 +366,8 @@ class BinaanController extends Controller
             return $p->catatan_pulang;
         }
 
-        if (! $p->jam_keluar || $p->jam_keluar >= '16:00:00') {
+        $jamPulangBatas = Pengaturan::getPengaturan()->jam_pulang_mulai ?? '16:00:00';
+        if (! $p->jam_keluar || $p->jam_keluar >= $jamPulangBatas) {
             return null;
         }
 

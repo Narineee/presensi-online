@@ -8,8 +8,10 @@ use App\Models\Divisi;
 use App\Models\Magang;
 use App\Models\Pembimbing;
 use App\Models\PenempatanMagang;
+use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\Presensi;
+use App\Models\RiwayatKepalaDinas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -229,6 +231,9 @@ class MagangController extends Controller
 
         $activeTab = request('tab', 'penempatan');
 
+        RiwayatKepalaDinas::ensureSynced(Pengaturan::getPengaturan());
+        $riwayatPimpinan = RiwayatKepalaDinas::orderByDesc('is_aktif')->orderByDesc('id')->get();
+
         return view('admin.magang.show', compact(
             'magang',
             'divisiList',
@@ -238,7 +243,8 @@ class MagangController extends Controller
             'presensiStats',
             'presensiList',
             'aktivitasStats',
-            'aktivitasList'
+            'aktivitasList',
+            'riwayatPimpinan'
         ));
     }
 

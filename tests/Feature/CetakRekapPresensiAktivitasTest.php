@@ -117,9 +117,11 @@ class CetakRekapPresensiAktivitasTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('LAPORAN PRESENSI MAGANG');
+        $response->assertSee('LAPORAN REKAPITULASI PRESENSI MAGANG');
         $response->assertSee('Ahmad Magang');
         $response->assertSee('Dr. Pembimbing, M.Kom');
+        $response->assertDontSee('1. Dr. Pembimbing, M.Kom');
+        $response->assertDontSee('NIP:');
         $response->assertSee('Hadir');
         $response->assertSee('Sakit');
         $response->assertSee('Izin');
@@ -236,7 +238,7 @@ class CetakRekapPresensiAktivitasTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('LAPORAN REKAPITULASI PRESENSI MAGANG');
+        $response->assertSee('LAPORAN RIWAYAT PRESENSI MAGANG');
         $response->assertSee('Ahmad Magang');
         $response->assertSee('MG-2026-001');
         $response->assertSee('Teknik Informatika');
@@ -380,7 +382,7 @@ class CetakRekapPresensiAktivitasTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee(route('presensi.cetak', ['bulan' => date('Y-m')]));
-        $response->assertSee('Cetak Rekap');
+        $response->assertSee('🖨️ Cetak');
     }
 
     public function test_aktivitas_index_shows_cetak_button_for_magang(): void
@@ -391,7 +393,7 @@ class CetakRekapPresensiAktivitasTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee(route('aktivitas.cetak'));
-        $response->assertSee('Cetak Rekap');
+        $response->assertSee('🖨️ Cetak');
     }
 
     public function test_admin_pages_show_cetak_buttons(): void
@@ -766,9 +768,9 @@ class CetakRekapPresensiAktivitasTest extends TestCase
 
         $response->assertStatus(200);
         // Judul laporan
-        $response->assertSee('LAPORAN PRESENSI MAGANG');
+        $response->assertSee('LAPORAN REKAPITULASI PRESENSI MAGANG');
         // Subjudul periode
-        $response->assertSee('Dari Tanggal 1 September 2026 Sampai Tanggal 30 September 2026');
+        $response->assertSee('Periode: 1 Sep 2026 - 30 Sep 2026');
 
         // Header tabel
         $response->assertSee('No');

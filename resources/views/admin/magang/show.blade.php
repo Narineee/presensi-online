@@ -269,7 +269,7 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
-                    <span>+ Tambah Penempatan</span>
+                    <span>Tambah Penempatan</span>
                 </button>
             </div>
 
@@ -455,7 +455,7 @@
                     <p class="font-semibold text-slate-800">Ketentuan Riwayat Penempatan Divisi:</p>
                     <ul class="list-disc list-inside space-y-0.5 text-slate-500">
                         <li>Periode utama magang peserta: <strong>{{ $magang->tanggal_mulai ? $magang->tanggal_mulai->format('d M Y') : '-' }}</strong> s/d <strong>{{ $magang->tanggal_selesai ? $magang->tanggal_selesai->format('d M Y') : '-' }}</strong>.</li>
-                        <li>Tanggal penempatan divisi wajib berada di dalam batas periode magang peserta dan tidak boleh saling bertabrakan (overlap).</li>
+                        <li>Tanggal penempatan divisi wajib berada di dalam batas periode magang peserta. Saat rotasi di tengah periode, aktifkan <strong>Rotasi Otomatis</strong> agar penempatan sebelumnya otomatis berhenti sehari sebelum penempatan baru dimulai.</li>
                         <li>Presensi harian dan lembar cetak laporan otomatis membaca divisi penempatan sesuai tanggal pelaksanaan aktivitas atau presensi peserta.</li>
                     </ul>
                 </div>
@@ -840,21 +840,171 @@
                     <p class="text-xs text-slate-400 mt-1">Penilaian diisi oleh Pembimbing Lapangan menjelang berakhirnya masa magang.</p>
                 </div>
             @endif
+
+            @if ($penilaianAkumulasi)
+                {{-- Card Pengesahan & Penerbitan Sertifikat Magang --}}
+                <div class="mt-8 pt-6 border-t border-slate-200">
+                    <div class="p-6 rounded-2xl border {{ $magang->isSertifikatDisahkan() ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-50 border-slate-200/80' }} space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b {{ $magang->isSertifikatDisahkan() ? 'border-emerald-200/70' : 'border-slate-200/70' }}">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl {{ $magang->isSertifikatDisahkan() ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700' }} flex items-center justify-center font-bold text-lg">
+                                    📜
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900">Pengesahan Sertifikat Kelulusan Magang</h3>
+                                    <p class="text-xs text-slate-500">
+                                        @if($magang->isSertifikatDisahkan())
+                                            Sertifikat telah disahkan secara resmi dengan tanda tangan elektronik snapshot pimpinan periode.
+                                        @else
+                                            Sertifikat siap disahkan oleh Admin agar peserta dapat mengunduh sertifikat resmi ber-barcode.
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+                            <div>
+                                @if($magang->isSertifikatDisahkan())
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-xs">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                        </svg>
+                                        <span>Sudah Disahkan / Sah</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                        <span>Menunggu Pengesahan</span>
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+
+                        @if($magang->isSertifikatDisahkan())
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                                <div class="bg-white p-3.5 rounded-xl border border-emerald-100 shadow-2xs">
+                                    <span class="text-slate-400 block text-[11px]">Nomor Sertifikat:</span>
+                                    <span class="font-bold text-slate-800 font-mono text-xs">{{ $magang->nomor_sertifikat ?? '-' }}</span>
+                                </div>
+                                <div class="bg-white p-3.5 rounded-xl border border-emerald-100 shadow-2xs">
+                                    <span class="text-slate-400 block text-[11px]">Kode Verifikasi Barcode:</span>
+                                    <span class="font-bold text-blue-700 font-mono text-xs">{{ $magang->kode_verifikasi ?? '-' }}</span>
+                                </div>
+                                <div class="bg-white p-3.5 rounded-xl border border-emerald-100 shadow-2xs">
+                                    <span class="text-slate-400 block text-[11px]">Penandatangan Periode:</span>
+                                    <span class="font-bold text-slate-800 text-xs">{{ $magang->penandatangan_nama_sertifikat }}</span>
+                                    <span class="text-[10px] text-slate-500 block">NIP. {{ $magang->penandatangan_nip_sertifikat }}</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 pt-2">
+                                <a href="{{ route('admin.sertifikat.cetak-peserta', $magang) }}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                                    </svg>
+                                    <span>Unduh / Cetak Sertifikat (PDF)</span>
+                                </a>
+                                @if($magang->verification_url)
+                                    <a href="{{ $magang->verification_url }}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition shadow-2xs">
+                                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span>Lihat Halaman Verifikasi Barcode</span>
+                                    </a>
+                                @endif
+                            </div>
+                        @else
+                            {{-- Form Pengesahan Sertifikat --}}
+                            <form action="{{ route('admin.sertifikat.sahkan', $magang) }}" method="POST" class="space-y-3">
+                                @csrf
+                                <div class="max-w-md">
+                                    <label for="nomor_sertifikat" class="block text-xs font-bold text-slate-700 mb-1">
+                                        Nomor Sertifikat Resmi (Opsional / Otomatis jika dikosongkan):
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="nomor_sertifikat"
+                                        id="nomor_sertifikat"
+                                        placeholder="Contoh: 800.1.2/PKL-{{ date('Y') }}/001"
+                                        class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    >
+                                    <p class="text-[11px] text-slate-400 mt-1">
+                                        Jika dikosongkan, nomor surat dibuat otomatis dengan format standar instansi.
+                                    </p>
+                                </div>
+                                @if(isset($riwayatPimpinan) && $riwayatPimpinan->count() > 1)
+                                    <div class="max-w-md">
+                                        <label for="riwayat_kepala_dinas_id" class="block text-xs font-bold text-slate-700 mb-1">
+                                            Penandatangan Sertifikat:
+                                        </label>
+                                        <select
+                                            name="riwayat_kepala_dinas_id"
+                                            id="riwayat_kepala_dinas_id"
+                                            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        >
+                                            <option value="">Default Periode ({{ $magang->penandatangan_nama_sertifikat }})</option>
+                                            @foreach($riwayatPimpinan as $riwayat)
+                                                <option value="{{ $riwayat->id }}">
+                                                    {{ $riwayat->nama_kepala_dinas }}{{ $riwayat->is_aktif ? ' (Aktif)' : ' (Periode Sebelumnya)' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                @endif
+                                <button
+                                    type="submit"
+                                    onclick="return confirm('Apakah Anda yakin ingin mengesahkan sertifikat untuk {{ $magang->nama_lengkap }}? Tindakan ini akan mengunci nama dan NIP pimpinan penandatangan periode ini.');"
+                                    class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                    </svg>
+                                    <span>Sahkan &amp; Terbitkan Sertifikat Sekarang</span>
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 
 </div>
 
+@php
+    $magangMulaiStr = $magang->tanggal_mulai ? $magang->tanggal_mulai->format('Y-m-d') : '';
+    $magangSelesaiStr = $magang->tanggal_selesai ? $magang->tanggal_selesai->format('Y-m-d') : '';
+    $todayStr = \Carbon\Carbon::today()->toDateString();
+    $tomorrowStr = \Carbon\Carbon::tomorrow()->toDateString();
+
+    $defaultMulaiRotasi = $todayStr;
+    if ($magangMulaiStr && $defaultMulaiRotasi < $magangMulaiStr) {
+        $defaultMulaiRotasi = $magangMulaiStr;
+    } elseif ($magangSelesaiStr && $defaultMulaiRotasi > $magangSelesaiStr) {
+        $defaultMulaiRotasi = $magangSelesaiStr;
+    }
+
+    $todayInPeriod = (! $magangMulaiStr || $todayStr >= $magangMulaiStr) && (! $magangSelesaiStr || $todayStr <= $magangSelesaiStr);
+    $tomorrowInPeriod = (! $magangMulaiStr || $tomorrowStr >= $magangMulaiStr) && (! $magangSelesaiStr || $tomorrowStr <= $magangSelesaiStr);
+
+    $existingPenempatanPayload = $magang->penempatanMagang->map(function ($p) {
+        return [
+            'id' => $p->id,
+            'divisi_nama' => $p->divisi?->nama_divisi ?? 'Divisi Terdaftar',
+            'tanggal_mulai' => $p->tanggal_mulai ? $p->tanggal_mulai->format('Y-m-d') : '',
+            'tanggal_selesai' => $p->tanggal_selesai ? $p->tanggal_selesai->format('Y-m-d') : '',
+        ];
+    })->values();
+@endphp
+
 <!-- ============================================================== -->
-<!-- MODAL: TAMBAH PENEMPATAN DIVISI (Sesuai PRD Section 4)          -->
+<!-- MODAL: TAMBAH / ROTASI PENEMPATAN DIVISI (Sesuai PRD Section 4)-->
 <!-- ============================================================== -->
 <div id="modal-tambah-penempatan" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
         <!-- Modal Header -->
         <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
             <div>
-                <h3 class="text-base font-bold text-slate-900">Tambah Penempatan Divisi</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Tentukan divisi penempatan kerja untuk {{ $magang->nama_lengkap }}</p>
+                <h3 id="modal-tambah-title" class="text-base font-bold text-slate-900">Tambah Penempatan Divisi</h3>
+                <p id="modal-tambah-subtitle" class="text-xs text-slate-500 mt-0.5">Tentukan divisi penempatan kerja untuk {{ $magang->nama_lengkap }}</p>
             </div>
             <button type="button" onclick="closeTambahModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -942,42 +1092,91 @@
             </div>
 
             <!-- Grid Tanggal Mulai & Tanggal Selesai -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="tambah_tanggal_mulai" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Tanggal Mulai <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                        type="date"
-                        name="tanggal_mulai"
-                        id="tambah_tanggal_mulai"
-                        min="{{ $magang->tanggal_mulai ? $magang->tanggal_mulai->format('Y-m-d') : '' }}"
-                        max="{{ $magang->tanggal_selesai ? $magang->tanggal_selesai->format('Y-m-d') : '' }}"
-                        required
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs font-medium text-slate-800"
-                    >
-                </div>
-                <div>
-                    <label for="tambah_tanggal_selesai" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Tanggal Selesai <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                        type="date"
-                        name="tanggal_selesai"
-                        id="tambah_tanggal_selesai"
-                        min="{{ $magang->tanggal_mulai ? $magang->tanggal_mulai->format('Y-m-d') : '' }}"
-                        max="{{ $magang->tanggal_selesai ? $magang->tanggal_selesai->format('Y-m-d') : '' }}"
-                        required
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs font-medium text-slate-800"
-                    >
+            <div class="space-y-2">
+                @if ($todayInPeriod || $tomorrowInPeriod)
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-slate-500">Pintasan Tanggal Mulai:</span>
+                        <div class="flex items-center gap-1.5">
+                            @if ($todayInPeriod)
+                                <button
+                                    type="button"
+                                    onclick="setTambahTanggalMulai('{{ $todayStr }}')"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-[11px] font-semibold transition cursor-pointer"
+                                >
+                                    Mulai Hari Ini ({{ \Carbon\Carbon::parse($todayStr)->format('d/m') }})
+                                </button>
+                            @endif
+                            @if ($tomorrowInPeriod)
+                                <button
+                                    type="button"
+                                    onclick="setTambahTanggalMulai('{{ $tomorrowStr }}')"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-[11px] font-semibold transition cursor-pointer"
+                                >
+                                    Mulai Besok ({{ \Carbon\Carbon::parse($tomorrowStr)->format('d/m') }})
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="tambah_tanggal_mulai" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Tanggal Mulai <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            name="tanggal_mulai"
+                            id="tambah_tanggal_mulai"
+                            min="{{ $magangMulaiStr }}"
+                            max="{{ $magangSelesaiStr }}"
+                            value="{{ $magang->penempatanMagang->isNotEmpty() ? $defaultMulaiRotasi : $magangMulaiStr }}"
+                            required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs font-medium text-slate-800"
+                        >
+                    </div>
+                    <div>
+                        <label for="tambah_tanggal_selesai" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Tanggal Selesai <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            name="tanggal_selesai"
+                            id="tambah_tanggal_selesai"
+                            min="{{ $magangMulaiStr }}"
+                            max="{{ $magangSelesaiStr }}"
+                            value="{{ $magangSelesaiStr }}"
+                            required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs font-medium text-slate-800"
+                        >
+                    </div>
                 </div>
             </div>
+
+            <!-- Opsi Rotasi Otomatis -->
+            <label for="tambah_otomatis_rotasi" class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
+                <input
+                    type="checkbox"
+                    name="otomatis_rotasi"
+                    id="tambah_otomatis_rotasi"
+                    value="1"
+                    {{ $magang->penempatanMagang->isNotEmpty() ? 'checked' : '' }}
+                    class="mt-0.5 h-4 w-4 rounded border-amber-400 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                >
+                <span class="text-xs leading-relaxed">
+                    <span class="font-bold text-slate-800 block">Rotasi Otomatis (Sesuaikan penempatan sebelumnya)</span>
+                    <span class="text-[11px] text-slate-600">Jika bertabrakan dengan penempatan lama, penempatan lama otomatis dihentikan sehari sebelum tanggal mulai penempatan baru.</span>
+                </span>
+            </label>
+
+            <!-- Live Preview Dampak Rotasi -->
+            <div id="tambah_rotasi_preview" class="hidden p-3 rounded-xl text-[11px] leading-relaxed"></div>
 
             <!-- Hint Periode Magang -->
             <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-100 text-[11px] text-blue-700">
                 <strong>Batas Periode Magang:</strong>
                 {{ $magang->tanggal_mulai ? $magang->tanggal_mulai->format('d/m/Y') : '-' }} s/d {{ $magang->tanggal_selesai ? $magang->tanggal_selesai->format('d/m/Y') : '-' }}.
-                Rentang tidak boleh bertabrakan dengan penempatan yang sudah ada.
+                Penempatan baru tetap harus berada dalam kurun periode magang tersebut.
             </div>
 
             <!-- Form Actions -->
@@ -991,6 +1190,7 @@
                 </button>
                 <button
                     type="submit"
+                    id="tambah-submit-btn"
                     class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs"
                 >
                     Simpan Penempatan
@@ -1228,10 +1428,104 @@
         }
     }
 
-    // Modal Tambah
+    const existingPlacements = @json($existingPenempatanPayload);
+    const defaultRotasiMulai = @json($defaultMulaiRotasi);
+    const defaultMagangMulai = @json($magangMulaiStr);
+    const defaultMagangSelesai = @json($magangSelesaiStr);
+
+    function formatDateIndo(dateStr) {
+        if (!dateStr || dateStr.length < 10) return '-';
+        const parts = dateStr.substring(0, 10).split('-');
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function addDays(dateStr, days) {
+        const [y, m, d] = dateStr.substring(0, 10).split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        dt.setUTCDate(dt.getUTCDate() + days);
+        return dt.toISOString().substring(0, 10);
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function updateRotasiPreview() {
+        const mulaiInput = document.getElementById('tambah_tanggal_mulai');
+        const selesaiInput = document.getElementById('tambah_tanggal_selesai');
+        const rotasiCheckbox = document.getElementById('tambah_otomatis_rotasi');
+        const previewBox = document.getElementById('tambah_rotasi_preview');
+        if (!mulaiInput || !selesaiInput || !rotasiCheckbox || !previewBox) return;
+
+        const mulai = mulaiInput.value;
+        const selesai = selesaiInput.value;
+        if (!mulai || !selesai || mulai > selesai) {
+            previewBox.classList.add('hidden');
+            return;
+        }
+
+        const overlaps = existingPlacements.filter(p => p.tanggal_mulai <= selesai && p.tanggal_selesai >= mulai);
+        if (overlaps.length === 0) {
+            previewBox.classList.add('hidden');
+            return;
+        }
+
+        previewBox.classList.remove('hidden');
+
+        if (!rotasiCheckbox.checked) {
+            const first = overlaps[0];
+            previewBox.className = 'p-3 rounded-xl text-[11px] leading-relaxed bg-rose-50 border border-rose-200 text-rose-800';
+            previewBox.innerHTML = `<strong>Perhatian:</strong> Rentang tanggal bertabrakan dengan <strong>${escapeHtml(first.divisi_nama)}</strong> (${formatDateIndo(first.tanggal_mulai)} s/d ${formatDateIndo(first.tanggal_selesai)}). Aktifkan <strong>Rotasi Otomatis</strong> atau pilih tanggal lain.`;
+            return;
+        }
+
+        const messages = overlaps.map(p => {
+            if (p.tanggal_mulai < mulai) {
+                const stopDate = addDays(mulai, -1);
+                return `Penempatan <strong>${escapeHtml(p.divisi_nama)}</strong> otomatis berhenti pada <strong>${formatDateIndo(stopDate)}</strong>, lalu dilanjutkan penempatan baru mulai <strong>${formatDateIndo(mulai)}</strong>.`;
+            }
+            if (p.tanggal_selesai <= selesai) {
+                return `Penempatan <strong>${escapeHtml(p.divisi_nama)}</strong> (${formatDateIndo(p.tanggal_mulai)} s/d ${formatDateIndo(p.tanggal_selesai)}) akan digantikan oleh penempatan baru.`;
+            }
+            const nextStart = addDays(selesai, 1);
+            return `Penempatan <strong>${escapeHtml(p.divisi_nama)}</strong> otomatis digeser mulai <strong>${formatDateIndo(nextStart)}</strong>.`;
+        });
+
+        previewBox.className = 'p-3 rounded-xl text-[11px] leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-900';
+        previewBox.innerHTML = `<div class="font-bold mb-0.5">Pratinjau Rotasi Penempatan:</div><ul class="list-disc list-inside space-y-0.5">${messages.map(m => `<li>${m}</li>`).join('')}</ul>`;
+    }
+
+    function setTambahTanggalMulai(dateStr) {
+        const mulaiInput = document.getElementById('tambah_tanggal_mulai');
+        const selesaiInput = document.getElementById('tambah_tanggal_selesai');
+        if (mulaiInput) {
+            mulaiInput.value = dateStr;
+            if (selesaiInput && (!selesaiInput.value || selesaiInput.value < dateStr)) {
+                selesaiInput.value = defaultMagangSelesai || dateStr;
+            }
+            updateRotasiPreview();
+        }
+    }
+
+    // Modal Tambah / Rotasi
     function openTambahModal() {
-        document.getElementById('modal-tambah-penempatan').classList.remove('hidden');
+        const modal = document.getElementById('modal-tambah-penempatan');
+        const rotasiCheckbox = document.getElementById('tambah_otomatis_rotasi');
+        const mulaiInput = document.getElementById('tambah_tanggal_mulai');
+        const selesaiInput = document.getElementById('tambah_tanggal_selesai');
+
+        if (rotasiCheckbox) rotasiCheckbox.checked = existingPlacements.length > 0;
+        if (mulaiInput) mulaiInput.value = existingPlacements.length > 0 ? (defaultRotasiMulai || defaultMagangMulai) : defaultMagangMulai;
+        if (selesaiInput && defaultMagangSelesai) selesaiInput.value = defaultMagangSelesai;
+
+        modal.classList.remove('hidden');
         updateTambahUnitPreview();
+        updateRotasiPreview();
     }
     function closeTambahModal() {
         document.getElementById('modal-tambah-penempatan').classList.add('hidden');
@@ -1271,6 +1565,13 @@
         if (tambahPem) {
             tambahPem.addEventListener('change', updateTambahUnitPreview);
         }
+
+        const tambahMulai = document.getElementById('tambah_tanggal_mulai');
+        const tambahSelesai = document.getElementById('tambah_tanggal_selesai');
+        const tambahRotasi = document.getElementById('tambah_otomatis_rotasi');
+        [tambahMulai, tambahSelesai, tambahRotasi].forEach(el => {
+            if (el) el.addEventListener('change', updateRotasiPreview);
+        });
 
         const editPem = document.getElementById('edit_pembimbing_id');
         if (editPem) {

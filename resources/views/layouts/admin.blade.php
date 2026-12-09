@@ -285,12 +285,44 @@
                 </nav>
             </div>
 
-            <!-- 4. [SISTEM] Sesuai PRD tampilan.md -->
+            <!-- 4. [SISTEM] -->
             <div>
                 <div class="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
                     Sistem &amp; Instansi
                 </div>
                 <nav class="space-y-1">
+                    <!-- Pengaturan Jam Presensi -->
+                    <a
+                        href="{{ route('admin.jam-presensi.index') }}"
+                        class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('admin.jam-presensi.*') ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }} transition"
+                    >
+                        <span class="flex items-center gap-3">
+                            <svg class="w-4 h-4 {{ request()->routeIs('admin.jam-presensi.*') ? 'text-white' : 'text-slate-500' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Ketentuan Jam Presensi</span>
+                        </span>
+                        @if(request()->routeIs('admin.jam-presensi.*'))
+                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        @endif
+                    </a>
+
+                    <!-- Template Sertifikat Magang -->
+                    <a
+                        href="{{ route('admin.sertifikat.index') }}"
+                        class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('admin.sertifikat.*') ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }} transition"
+                    >
+                        <span class="flex items-center gap-3">
+                            <svg class="w-4 h-4 {{ request()->routeIs('admin.sertifikat.*') ? 'text-white' : 'text-slate-500' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.438 60.438 0 00-.491 6.347A48.62 48.62 0 0112 20.904a48.62 48.62 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.636 50.636 0 00-2.658-.813A59.906 59.906 0 0112 3.493a59.903 59.903 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-5.25 6.557c0 1.242.417 2.387 1.118 3.308M17.25 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0012 8.443m5.25 6.557c0 1.242-.417 2.387-1.118 3.308" />
+                            </svg>
+                            <span>Template Sertifikat</span>
+                        </span>
+                        @if(request()->routeIs('admin.sertifikat.*'))
+                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        @endif
+                    </a>
+
                     <a
                         href="{{ route('admin.pengaturan.index') }}"
                         class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('admin.pengaturan.*') ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }} transition"
@@ -302,9 +334,9 @@
                             </svg>
                             <span>Pengaturan Aplikasi</span>
                         </span>
-                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded {{ request()->routeIs('admin.pengaturan.*') ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' }}">
-                            TTD
-                        </span>
+                        @if(request()->routeIs('admin.pengaturan.*'))
+                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        @endif
                     </a>
                 </nav>
             </div>

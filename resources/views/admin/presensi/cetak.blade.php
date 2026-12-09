@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Presensi Magang</title>
+    <title>Laporan Rekapitulasi Presensi Magang</title>
     <style>
         body {
             font-family: 'Times New Roman', Times, serif;
@@ -93,7 +93,7 @@
 
     <!-- Judul & Periode -->
     <div class="judul-laporan">
-        <h3>LAPORAN PRESENSI MAGANG</h3>
+        <h3>LAPORAN REKAPITULASI PRESENSI MAGANG</h3>
         <p>{{ $periodeSubJudul }}</p>
     </div>
 
@@ -116,9 +116,9 @@
         <thead>
             <tr>
                 <th style="width: 4%;">No</th>
-                <th style="width: 22%;">Nama</th>
-                <th style="width: 20%;">Pembimbing</th>
-                <th style="width: 22%;">Periode</th>
+                <th style="width: 23%;">Nama</th>
+                <th style="width: 22%;">Pembimbing</th>
+                <th style="width: 19%;">Periode</th>
                 <th style="width: 6%;">Hadir</th>
                 <th style="width: 6%;">Sakit</th>
                 <th style="width: 6%;">Izin</th>
@@ -139,9 +139,19 @@
                         @endif
                     </td>
                     <td>
-                        <strong>{{ $item->pembimbing_nama }}</strong>
-                        @if($item->pembimbing_nip)
-                            <div class="sub">NIP: {{ $item->pembimbing_nip }}</div>
+                        @php
+                            $pembimbingList = $item->pembimbing_list ?? ($item->pembimbing_nama && $item->pembimbing_nama !== '-' ? [$item->pembimbing_nama] : []);
+                        @endphp
+                        @if(count($pembimbingList) > 1)
+                            @foreach($pembimbingList as $pIndex => $pNama)
+                                <div style="{{ $pIndex > 0 ? 'margin-top: 2px;' : '' }}">
+                                    <strong>{{ $pIndex + 1 }}. {{ $pNama }}</strong>
+                                </div>
+                            @endforeach
+                        @elseif(count($pembimbingList) === 1)
+                            <strong>{{ $pembimbingList[0] }}</strong>
+                        @else
+                            <strong>-</strong>
                         @endif
                     </td>
                     <td class="c">{{ $item->periode_teks }}</td>

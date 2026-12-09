@@ -29,13 +29,13 @@
 
 @section('content')
 <header class="no-print sticky-top-nav -mx-4 mb-4 flex items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 pb-3 backdrop-blur-xl lg:mx-0 lg:rounded-2xl lg:border">
-    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Rekap">
+    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Riwayat">
         <svg class="w-5 h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
         </svg>
     </a>
     <div class="min-w-0 flex-1">
-        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Rekapitulasi & Cetak Dokumen</h1>
+        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Riwayat & Cetak Dokumen</h1>
         <p class="text-xs text-slate-500 font-medium truncate">Lembar Nilai Magang</p>
     </div>
 </header>
@@ -60,7 +60,7 @@
             </div>
             <div class="pt-2">
                 <a href="{{ route('magang.rekap') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-bold shadow-xs hover:bg-slate-50 transition">
-                    Kembali ke Rekap
+                    Kembali ke Riwayat
                 </a>
             </div>
         </section>
@@ -294,6 +294,11 @@
                 </div>
             @endif
 
+            @php
+                $penandatanganNama = $magang->penandatangan_nama_sertifikat;
+                $penandatanganNip = $magang->penandatangan_nip_sertifikat;
+                $penandatanganJabatan = $magang->penandatangan_jabatan_sertifikat;
+            @endphp
             <table class="ttd-nilai">
                 <tr>
                     <td>
@@ -304,11 +309,15 @@
                         <div>NIP. {{ $penilaian->pembimbing->nip ?? '-' }}</div>
                     </td>
                     <td>
-                        <div>Banjarbaru, {{ \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y') }}</div>
-                        <div>Kepala Dinas Kominfo</div>
-                        <div class="ruang"></div>
-                        <div class="nm">( .................................................. )</div>
-                        <div>NIP. -</div>
+                        <div>{{ $pengaturan->kota_surat ?? 'Banjarbaru' }}, {{ \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y') }}</div>
+                        <div>{{ $penandatanganJabatan }}</div>
+                        <div class="ruang" style="display: flex; align-items: center; justify-content: center;">
+                            @if(!empty($qrCodeDataUri))
+                                <img src="{{ $qrCodeDataUri }}" style="height: 17mm; width: 17mm; object-fit: contain;" alt="QR Code Pengesahan Pimpinan">
+                            @endif
+                        </div>
+                        <div class="nm">{{ $penandatanganNama }}</div>
+                        <div>NIP. {{ $penandatanganNip }}</div>
                     </td>
                 </tr>
             </table>

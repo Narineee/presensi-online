@@ -81,13 +81,13 @@
             </div>
 
             <!-- Big Desktop 3D Illustration -->
-            <div class="relative w-full max-w-[500px] xl:max-w-[560px] pt-3">
+            <!--<div class="relative w-full max-w-[500px] xl:max-w-[560px] pt-3">
                 <img
-                    src="{{ asset('storage/images/ilustrasi.png') }}"
+                    src="{{ asset('storage/app/public/images/ilustrasi.png') }}"
                     alt="Ilustrasi Presensi Digital SIKAP"
                     class="w-full h-auto object-contain drop-shadow-[0_20px_45px_rgba(0,0,0,0.55)] select-none pointer-events-none hover:scale-[1.02] transition-transform duration-300"
                 >
-            </div>
+            </div> -->
         </div>
 
         <!-- ============================================== -->

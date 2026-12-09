@@ -240,10 +240,19 @@
 
         {{-- Bagian Tanda Tangan (Kepala Dinas) --}}
         @php
-            $jabatanTtd = $pengaturan->jabatan_kepala_dinas ?? 'Kepala Dinas Komunikasi dan Informatika';
+            $jabatanTtd = $penandatanganJabatan
+                ?? $magang?->penandatangan_jabatan_sertifikat
+                ?? ($pengaturan->jabatan_kepala_dinas ?? 'Kepala Dinas Komunikasi dan Informatika');
             if ($jabatanTtd === 'Kepala Dinas' && !empty($pengaturan->nama_instansi)) {
                 $jabatanTtd = 'Kepala ' . $pengaturan->nama_instansi;
             }
+            $namaTtd = $penandatanganNama
+                ?? $magang?->penandatangan_nama_sertifikat
+                ?? ($pengaturan->nama_kepala_dinas ?? '( .................................................. )');
+            $nipTtd = $penandatanganNip
+                ?? $magang?->penandatangan_nip_sertifikat
+                ?? ($pengaturan->nip_kepala_dinas ?? null);
+            $qrUrl = $verificationUrl ?? ($magang?->isSertifikatDisahkan() ? $magang->verification_url : null);
         @endphp
         <table class="ttd-table">
             <tr>
@@ -253,10 +262,24 @@
                         <div>{{ $pengaturan->kota_surat ?? 'Banjarbaru' }}, {{ $tanggalSurat ?? \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y') }}</div>
                         <div style="margin-top: 2px;">Hormat kami,</div>
                         <div style="font-weight: bold;">{{ $jabatanTtd }}</div>
-                        <br><br><br><br><br><br><br>
-                        <div class="ttd-nama">{{ $pengaturan->nama_kepala_dinas ?? '( .................................................. )' }}</div>
-                        @if(!empty($pengaturan->nip_kepala_dinas))
-                            <div>NIP. {{ $pengaturan->nip_kepala_dinas }}</div>
+                        @if(!empty($qrUrl))
+                            <div style="padding: 6px 0; text-align: center;">
+                                @if(!empty($isPdf) && class_exists(\Mpdf\QrCode\QrCode::class))
+                                    <barcode code="{{ $qrUrl }}" type="QR" class="barcode" size="0.65" error="M" disableborder="1" />
+                                @elseif(!empty($qrCodeDataUri))
+                                    <a href="{{ $qrUrl }}" target="_blank" title="Pindai atau klik untuk melihat verifikasi pengesahan">
+                                        <img src="{{ $qrCodeDataUri }}" style="height: 17mm; width: 17mm; display: inline-block;" alt="QR Code Pengesahan Pimpinan">
+                                    </a>
+                                @else
+                                    <barcode code="{{ $qrUrl }}" type="QR" class="barcode" size="0.65" error="M" disableborder="1" />
+                                @endif
+                            </div>
+                        @else
+                            <br><br><br><br><br><br><br>
+                        @endif
+                        <div class="ttd-nama">{{ $namaTtd }}</div>
+                        @if(!empty($nipTtd) && $nipTtd !== '-')
+                            <div>NIP. {{ $nipTtd }}</div>
                         @endif
                     </div>
                 </td>

@@ -8,6 +8,7 @@ use App\Models\Pembimbing;
 use App\Models\Pengaturan;
 use App\Services\PdfService;
 use App\Services\PresensiScoreService;
+use App\Services\QrCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -23,7 +24,7 @@ class PenilaianSayaController extends Controller
      */
     public function index()
     {
-        $magang = Auth::user()->magang;
+        $magang = Auth::user()->magang()->first();
 
         if (! $magang) {
             return redirect()->route('presensi.index')->with('error', 'Profil magang tidak ditemukan.');
@@ -45,8 +46,12 @@ class PenilaianSayaController extends Controller
         $evaluasiList = $magang->penilaians;
 
         $presensiScore = $this->presensiScoreService->calculateScore($magang);
+        $pengaturan = Pengaturan::getPengaturan();
+        $isVerified = $magang->isSertifikatDisahkan();
+        $verificationUrl = $isVerified ? $magang->verification_url : null;
+        $qrCodeDataUri = $verificationUrl ? QrCodeService::generateSvgDataUri($verificationUrl) : null;
 
-        return view('magang.penilaian.index', compact('magang', 'penilaian', 'penilaianAkumulasi', 'evaluasiList', 'presensiScore'));
+        return view('magang.penilaian.index', compact('magang', 'penilaian', 'penilaianAkumulasi', 'evaluasiList', 'presensiScore', 'pengaturan', 'isVerified', 'verificationUrl', 'qrCodeDataUri'));
     }
 
     /**
@@ -54,7 +59,7 @@ class PenilaianSayaController extends Controller
      */
     public function cetak(Request $request)
     {
-        $magang = Auth::user()->magang;
+        $magang = Auth::user()->magang()->first();
 
         if (! $magang) {
             return redirect()->route('presensi.index')->with('error', 'Profil magang tidak ditemukan.');
@@ -83,7 +88,30 @@ class PenilaianSayaController extends Controller
         $pembimbing = $penilaian->pembimbing ?? $magang->pembimbing ?? Pembimbing::first();
         $pengaturan = Pengaturan::getPengaturan();
 
-        $viewData = compact('magang', 'penilaian', 'penilaianAkumulasi', 'evaluasiList', 'divisi', 'pembimbing', 'pengaturan');
+        $isVerified = $magang->isSertifikatDisahkan();
+        $verificationUrl = $isVerified ? $magang->verification_url : null;
+        $qrCodeDataUri = $verificationUrl ? QrCodeService::generateSvgDataUri($verificationUrl) : null;
+        $penandatanganNama = $magang->penandatangan_nama_sertifikat;
+        $penandatanganNip = $magang->penandatangan_nip_sertifikat;
+        $penandatanganJabatan = $magang->penandatangan_jabatan_sertifikat;
+        $penandatanganPangkat = $magang->penandatangan_pangkat_sertifikat;
+
+        $viewData = compact(
+            'magang',
+            'penilaian',
+            'penilaianAkumulasi',
+            'evaluasiList',
+            'divisi',
+            'pembimbing',
+            'pengaturan',
+            'isVerified',
+            'verificationUrl',
+            'qrCodeDataUri',
+            'penandatanganNama',
+            'penandatanganNip',
+            'penandatanganJabatan',
+            'penandatanganPangkat'
+        );
 
         if ($request->input('format') === 'html') {
             return view('magang.penilaian.cetak', $viewData);

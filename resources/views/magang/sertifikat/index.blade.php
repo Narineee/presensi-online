@@ -161,13 +161,13 @@
 
 @section('content')
 <header class="no-print sticky-top-nav -mx-4 mb-4 flex items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 pb-3 backdrop-blur-xl lg:mx-0 lg:rounded-2xl lg:border">
-    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Rekap">
+    <a href="{{ route('magang.rekap') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-lg hover:bg-slate-50 transition shadow-xs" aria-label="Kembali ke Riwayat">
         <svg class="w-5 h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
         </svg>
     </a>
     <div class="min-w-0 flex-1">
-        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Rekapitulasi & Cetak Dokumen</h1>
+        <h1 class="text-base font-extrabold leading-tight text-slate-900 truncate">Riwayat & Cetak Dokumen</h1>
         <p class="text-xs text-slate-500 font-medium truncate">Sertifikat Kelulusan Magang</p>
     </div>
 </header>
@@ -192,7 +192,7 @@
             </div>
             <div class="pt-2">
                 <a href="{{ route('magang.rekap') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-bold shadow-xs hover:bg-slate-50 transition">
-                    Kembali ke Rekap
+                    Kembali ke Riwayat
                 </a>
             </div>
         </section>
@@ -204,9 +204,15 @@
             {{-- Action & Info Bar --}}
             <div class="flex items-center justify-between gap-3 px-1">
                 <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
-                        ✓ Siap Dicetak
-                    </span>
+                    @if($magang->isSertifikatDisahkan())
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
+                            ✓ Terverifikasi &amp; Siap Dicetak
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
+                            ⏳ Menunggu Verifikasi Admin
+                        </span>
+                    @endif
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -228,27 +234,51 @@
             </div>
 
             {{-- Responsive Scrollable Wrapper (Memastikan landscape tampak utuh di mobile) --}}
+            @php
+                $isCustomBg = !empty($customBackgroundUrl);
+                $isLayoutPenuh = !empty($template) && $template->tipe_layout === 'penuh' && $isCustomBg;
+                $cardTopMm = !empty($template) ? $template->card_top_mm : 22.0;
+                $cardHeightMm = 166.0;
+                $logoUrl = !empty($customLogoUrl) ? $customLogoUrl : ($template?->logo_url ?? null);
+                $penandatanganNama = $magang->penandatangan_nama_sertifikat ?? $template?->effective_nama_penandatangan ?? $pengaturan->nama_kepala_dinas;
+                $penandatanganNip = $magang->penandatangan_nip_sertifikat ?? $template?->effective_nip_penandatangan ?? $pengaturan->nip_kepala_dinas;
+                $penandatanganJabatan = $magang->penandatangan_jabatan_sertifikat ?? $template?->effective_jabatan_penandatangan ?? ('Kepala ' . ($pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika'));
+                $penandatanganPangkat = $magang->penandatangan_pangkat_sertifikat ?? $template?->effective_pangkat_penandatangan ?? $pengaturan->pangkat_golongan;
+            @endphp
             <div class="overflow-x-auto pb-4 rounded-3xl -mx-2 px-2 sm:mx-0 sm:px-0">
                 <div class="min-w-[680px] lg:min-w-0">
-                    <div class="cert-screen-card font-sans-cert rounded-2xl sm:rounded-3xl border border-slate-200/80">
+                    <div class="cert-screen-card font-sans-cert rounded-2xl sm:rounded-3xl border border-slate-200/80"
+                         style="{{ $isCustomBg ? "background-image: url('{$customBackgroundUrl}'); background-size: 100% 100%; background-repeat: no-repeat; background-position: center;" : '' }}">
 
-                        {{-- Dekorasi Sudut Kiri Atas (bahan-1.png) --}}
-                        <img src="{{ asset('images/sertifikat/bahan-1.png') }}"
-                             alt="Dekorasi Sudut Kiri Atas"
-                             class="cert-corner-tl-screen">
+                        @if(! $isCustomBg)
+                            {{-- Dekorasi Sudut Kiri Atas (bahan-1.png) --}}
+                            <img src="{{ asset('images/sertifikat/bahan-1.png') }}"
+                                 alt="Dekorasi Sudut Kiri Atas"
+                                 class="cert-corner-tl-screen">
 
-                        {{-- Dekorasi Sudut Kanan Bawah (bahan-2.png) --}}
-                        <img src="{{ asset('images/sertifikat/bahan-2.png') }}"
-                             alt="Dekorasi Sudut Kanan Bawah"
-                             class="cert-corner-br-screen">
+                            {{-- Dekorasi Sudut Kanan Bawah (bahan-2.png) --}}
+                            <img src="{{ asset('images/sertifikat/bahan-2.png') }}"
+                                 alt="Dekorasi Sudut Kanan Bawah"
+                                 class="cert-corner-br-screen">
+                        @endif
 
                         {{-- Kotak Putih Sertifikat (Menimpa bahan dekorasi sudut sehingga TTD & teks tidak tertutup) --}}
-                        <div class="cert-inner-box-screen rounded-xl sm:rounded-2xl">
+                        <div class="cert-inner-box-screen rounded-xl sm:rounded-2xl"
+                             style="{{ $isLayoutPenuh ? 'background: transparent; box-shadow: none;' : ($isCustomBg ? 'background: rgba(255, 255, 255, 0.94);' : '') }}">
                             {{-- Bingkai Garis Biru Muda --}}
-                            <div class="cert-frame-screen rounded-lg sm:rounded-xl"></div>
+                            @if(! $isLayoutPenuh)
+                                <div class="cert-frame-screen rounded-lg sm:rounded-xl"></div>
+                            @endif
 
                             {{-- Isi Konten Sertifikat --}}
                             <div class="cert-content-screen">
+                                @if(!empty($logoUrl))
+                                    {{-- Logo Sertifikat di Sisi Atas Kiri --}}
+                                    <div style="position: absolute; top: 5.5%; left: 5%; max-width: 19%; text-align: left; z-index: 12;">
+                                        <img src="{{ $logoUrl }}" style="max-height: clamp(28px, 5vw, 54px); max-width: 100%; object-fit: contain; display: block;" alt="Logo Sertifikat">
+                                    </div>
+                                @endif
+
                                 {{-- 1. Header Judul --}}
                                 <div>
                                     <h1 style="font-size: clamp(1.8rem, 4vw, 2.85rem); font-weight: 900; letter-spacing: 0.18em; color: #0c3773; line-height: 1; text-transform: uppercase;">
@@ -303,20 +333,31 @@
                                             {{ $pengaturan->kota_surat ?? 'Banjarbaru' }}, {{ $tanggalCetak }}
                                         </p>
                                         <p style="font-size: clamp(0.7rem, 1.3vw, 0.95rem); font-weight: 700; font-style: italic; margin: 2px 0 0 0;">
-                                            Kepala {{ $pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika' }}
+                                            {{ $penandatanganJabatan }}
                                         </p>
 
-                                        {{-- Ruang Tanda Tangan (Luas 75px untuk TTD & Stempel) --}}
-                                        <div style="height: clamp(55px, 8vw, 80px); line-height: 1;">&nbsp;</div>
+                                        {{-- Ruang Tanda Tangan Berbentuk QR Code Pengesahan Resmi --}}
+                                        <div style="height: clamp(65px, 9vw, 85px); display: flex; align-items: center; justify-content: center; padding: 2px 0;">
+                                            @if(!empty($qrCodeDataUri))
+                                                <a href="{{ $verificationUrl ?? '#' }}" target="_blank" title="Pindai atau klik untuk melihat verifikasi pengesahan dokumen" class="inline-block hover:scale-105 transition transform">
+                                                    <img src="{{ $qrCodeDataUri }}" style="max-height: clamp(55px, 8vw, 75px); width: auto;" class="object-contain rounded-xs" alt="QR Code Tanda Tangan Sah">
+                                                </a>
+                                            @else
+                                                <div class="inline-flex flex-col items-center justify-center px-3 py-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/80 text-amber-800 text-center">
+                                                    <span class="text-[9px] font-bold uppercase tracking-wider">Belum Diverifikasi</span>
+                                                    <span class="text-[8px] text-amber-700">Menunggu Pengesahan Admin</span>
+                                                </div>
+                                            @endif
+                                        </div>
 
                                         <p style="font-size: clamp(0.8rem, 1.5vw, 1.1rem); font-weight: 700; margin: 0; text-decoration: underline;">
-                                            {{ $pengaturan->nama_kepala_dinas ?? 'Nama Kepala Dinas' }}
+                                            {{ $penandatanganNama }}
                                         </p>
                                         <p style="font-size: clamp(0.68rem, 1.2vw, 0.9rem); font-weight: 500; margin: 2px 0 0 0;">
-                                            {{ $pengaturan->pangkat_golongan ?? 'Pembina Utama Muda' }}
+                                            {{ $penandatanganPangkat }}
                                         </p>
                                         <p style="font-size: clamp(0.65rem, 1.1vw, 0.85rem); font-weight: 500; color: #475569; margin: 2px 0 0 0;">
-                                            NIP. {{ $pengaturan->nip_kepala_dinas ?? '-' }}
+                                            NIP. {{ $penandatanganNip }}
                                         </p>
                                     </div>
                                 </div>
@@ -339,33 +380,39 @@
         {{-- 2. PRINT SHEET (Pixel-Perfect A4 Landscape Print Version) --}}
         <div class="cert-print-sheet hidden font-sans-cert">
 
-            {{-- Dekorasi Sudut Kiri Atas (bahan-1.png) --}}
-            <div class="corner-tl-print">
-                <img src="{{ asset('images/sertifikat/bahan-1.png') }}"
-                     alt="Dekorasi Sudut Kiri Atas"
-                     style="width: 60mm;">
-            </div>
+            @if($isCustomBg)
+                <div style="position: absolute; top: 0; left: 0; width: 297mm; height: 210mm; z-index: 1;">
+                    <img src="{{ $customBackgroundUrl }}" style="width: 297mm; height: 210mm;" alt="Background Sertifikat">
+                </div>
+            @else
+                {{-- Dekorasi Sudut Kiri Atas (bahan-1.png) --}}
+                <div class="corner-tl-print">
+                    <img src="{{ asset('images/sertifikat/bahan-1.png') }}"
+                         alt="Dekorasi Sudut Kiri Atas"
+                         style="width: 60mm;">
+                </div>
 
-            {{-- Dekorasi Sudut Kanan Bawah (bahan-2.png) --}}
-            <div class="corner-br-print">
-                <img src="{{ asset('images/sertifikat/bahan-2.png') }}"
-                     alt="Dekorasi Sudut Kanan Bawah"
-                     style="width: 85mm;">
-            </div>
+                {{-- Dekorasi Sudut Kanan Bawah (bahan-2.png) --}}
+                <div class="corner-br-print">
+                    <img src="{{ asset('images/sertifikat/bahan-2.png') }}"
+                         alt="Dekorasi Sudut Kanan Bawah"
+                         style="width: 85mm;">
+                </div>
+            @endif
 
-            {{-- Kotak Putih Sertifikat Utama --}}
-            <div class="cert-card-print">
-                <div style="padding: 2.5mm; height: 189mm;">
-                    <div style="border: 1.5px solid #e0f2fe; height: 184mm; padding: 6mm 10mm 4mm 10mm; box-sizing: border-box; text-align: center;">
+            {{-- Kotak Putih Sertifikat Utama (Standar Posisi Pas di Tengah Lembar A4) --}}
+            <div class="cert-card-print" style="top: {{ $cardTopMm }}mm !important; height: {{ $cardHeightMm }}mm !important; {{ $isLayoutPenuh ? 'background: transparent; border: none;' : ($isCustomBg ? 'background: rgba(255, 255, 255, 0.94); border: 3.5px solid #bae6fd;' : 'background: #ffffff; border: 3.5px solid #bae6fd;') }}">
+                <div style="padding: 2mm; height: {{ $cardHeightMm - 4 }}mm;">
+                    <div style="{{ $isLayoutPenuh ? 'border: none;' : 'border: 1.5px solid #e0f2fe;' }} height: {{ $cardHeightMm - 8 }}mm; padding: 4mm 10mm 2mm 10mm; box-sizing: border-box; text-align: center;">
 
                         <table class="section-table-print" style="height: 100%;">
                             {{-- 1. Header Judul --}}
                             <tr>
-                                <td style="text-align: center; vertical-align: top; height: 26mm;">
-                                    <h1 style="font-size: 42pt; font-weight: 900; letter-spacing: 0.2em; color: #0c3773; margin: 0; line-height: 1; text-transform: uppercase;">
+                                <td style="text-align: center; vertical-align: top; height: 23mm;">
+                                    <h1 style="font-size: 38pt; font-weight: 900; letter-spacing: 0.18em; color: #0c3773; margin: 0; line-height: 1; text-transform: uppercase;">
                                         SERTIFIKAT
                                     </h1>
-                                    <p style="font-size: 14pt; font-weight: bold; color: #0c3773; margin: 3.5mm 0 0 0; letter-spacing: 0.05em;">
+                                    <p style="font-size: 13pt; font-weight: bold; color: #0c3773; margin: 2.5mm 0 0 0; letter-spacing: 0.05em;">
                                         Diberikan kepada:
                                     </p>
                                 </td>
@@ -373,18 +420,18 @@
 
                             {{-- 2. Nama Peserta (Font Cursive Emas Digarisbawahi) & Identitas (Nomor Induk, Jurusan, Lembaga Pendidikan) --}}
                             <tr>
-                                <td style="text-align: center; vertical-align: middle; height: 38mm;">
-                                    <p style="font-family: 'Great Vibes', 'Brush Script MT', cursive; font-size: 46pt; color: #c48a28; margin: 0; line-height: 1.1;">
+                                <td style="text-align: center; vertical-align: middle; height: 35mm;">
+                                    <p style="font-family: 'Great Vibes', 'Brush Script MT', cursive; font-size: 44pt; color: #c48a28; margin: 0; line-height: 1.1;">
                                         <span style="text-decoration: underline;"><u>{{ $penilaian->magang->nama_lengkap ?? ($magang->nama_lengkap ?? 'Peserta') }}</u></span>
                                     </p>
                                     {{-- Nomor Induk kecil di bawah garis nama (habis kata Nomor Induk spasi saja) --}}
                                     <p style="font-size: 9.5pt; font-weight: 500; color: #475569; margin: 0.8mm 0 0 0; letter-spacing: 0.05em;">
                                         Nomor Induk {{ !empty($penilaian->magang->no_induk ?? $magang->no_induk) ? ($penilaian->magang->no_induk ?? $magang->no_induk) : '-' }}
                                     </p>
-                                    <p style="font-size: 11pt; font-weight: 700; color: #0c3773; margin: 2.2mm 0 0 0; letter-spacing: 0.03em;">
+                                    <p style="font-size: 10.5pt; font-weight: 700; color: #0c3773; margin: 1.8mm 0 0 0; letter-spacing: 0.03em;">
                                         Jurusan: {{ !empty($penilaian->magang->jurusan ?? $magang->jurusan) ? ($penilaian->magang->jurusan ?? $magang->jurusan) : '-' }}
                                     </p>
-                                    <p style="font-size: 11pt; font-weight: 700; color: #0c3773; margin: 1mm 0 0 0; letter-spacing: 0.03em;">
+                                    <p style="font-size: 10.5pt; font-weight: 700; color: #0c3773; margin: 1mm 0 0 0; letter-spacing: 0.03em;">
                                         Lembaga Pendidikan: {{ !empty($penilaian->magang->instansi_pendidikan ?? $magang->instansi_pendidikan) ? ($penilaian->magang->instansi_pendidikan ?? $magang->instansi_pendidikan) : '-' }}
                                     </p>
                                 </td>
@@ -392,8 +439,8 @@
 
                             {{-- 3. Paragraf Kegiatan PKL / Magang --}}
                             <tr>
-                                <td style="text-align: center; vertical-align: middle; height: 26mm;">
-                                    <div style="font-size: 13.5pt; font-weight: 600; color: #0c3773; line-height: 1.6; width: 88%; margin: 0 auto;">
+                                <td style="text-align: center; vertical-align: middle; height: 23mm;">
+                                    <div style="font-size: 13pt; font-weight: 600; color: #0c3773; line-height: 1.55; width: 90%; margin: 0 auto;">
                                         Telah melaksanakan Kegiatan Praktik Kerja Lapangan (PKL) di {{ $pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika' }} Provinsi Kalimantan Selatan<br>
                                         Pada Tanggal {{ $tanggalMulai }} sampai dengan {{ $tanggalSelesai }}
                                     </div>
@@ -402,11 +449,11 @@
 
                             {{-- 4. Paragraf Evaluasi Nilai Akhir --}}
                             <tr>
-                                <td style="text-align: center; vertical-align: middle; height: 24mm;">
-                                    <p style="font-size: 13pt; font-weight: 500; color: #0c3773; margin: 0;">
+                                <td style="text-align: center; vertical-align: middle; height: 21mm;">
+                                    <p style="font-size: 12.5pt; font-weight: 500; color: #0c3773; margin: 0;">
                                         Berdasarkan hasil evaluasi, yang bersangkutan memperoleh nilai akhir dengan kualifikasi
                                     </p>
-                                    <p style="font-size: 22pt; font-weight: 900; color: #0c3773; margin: 1.5mm 0 0 0; letter-spacing: 0.05em;">
+                                    <p style="font-size: 20pt; font-weight: 900; color: #0c3773; margin: 1.5mm 0 0 0; letter-spacing: 0.05em;">
                                         {{ $penilaian->keterangan_predikat }}
                                     </p>
                                 </td>
@@ -414,7 +461,7 @@
 
                             {{-- 5. Bagian Tanda Tangan (Sebelah Kanan Bawah Sesuai Desain) --}}
                             <tr>
-                                <td style="vertical-align: bottom; height: 60mm; padding-bottom: 2mm;">
+                                <td style="vertical-align: bottom; height: 54mm; padding-bottom: 1mm;">
                                     <table style="width: 100%; border-collapse: collapse;">
                                         <tr>
                                             <td style="width: 55%;"></td>
@@ -422,28 +469,34 @@
                                                 <table style="width: 100%; border-collapse: collapse;">
                                                     <tr>
                                                         <td style="text-align: center; color: #0c3773; line-height: 1.35;">
-                                                            <div style="font-size: 11.5pt; font-weight: 500;">
+                                                            <div style="font-size: 11pt; font-weight: 500;">
                                                                 {{ $pengaturan->kota_surat ?? 'Banjarbaru' }}, {{ $tanggalCetak }}
                                                             </div>
-                                                            <div style="font-size: 11.5pt; font-weight: bold; font-style: italic; margin-top: 1mm;">
-                                                                Kepala {{ $pengaturan->nama_instansi ?? 'Dinas Komunikasi dan Informatika' }}
+                                                            <div style="font-size: 11pt; font-weight: bold; font-style: italic; margin-top: 0.8mm;">
+                                                                {{ $penandatanganJabatan }}
                                                             </div>
                                                         </td>
                                                     </tr>
                                                     <tr>
-                                                        {{-- Ruang Kosong Tanda Tangan & Stempel (24mm uncollapsible) --}}
-                                                        <td style="height: 24mm; line-height: 24mm; text-align: center;">&nbsp;</td>
+                                                        {{-- Ruang QR Code Pengesahan / TTE --}}
+                                                        <td style="height: 18mm; text-align: center; vertical-align: middle; padding: 0.5mm 0;">
+                                                            @if(!empty($qrCodeDataUri))
+                                                                <img src="{{ $qrCodeDataUri }}" style="height: 17mm; width: 17mm; margin: 0 auto; display: inline-block; object-fit: contain;" alt="QR Code Tanda Tangan Sah">
+                                                            @else
+                                                                &nbsp;
+                                                            @endif
+                                                        </td>
                                                     </tr>
                                                     <tr>
                                                         <td style="text-align: center; color: #0c3773; line-height: 1.35;">
-                                                            <div style="font-size: 12.5pt; font-weight: bold; text-decoration: underline;">
-                                                                {{ $pengaturan->nama_kepala_dinas ?? 'Nama Kepala Dinas' }}
+                                                            <div style="font-size: 12pt; font-weight: bold; text-decoration: underline;">
+                                                                {{ $penandatanganNama }}
                                                             </div>
-                                                            <div style="font-size: 10.5pt; font-weight: 500; margin-top: 1mm;">
-                                                                {{ $pengaturan->pangkat_golongan ?? 'Pembina Utama Muda' }}
+                                                            <div style="font-size: 10pt; font-weight: 500; margin-top: 0.8mm;">
+                                                                {{ $penandatanganPangkat }}
                                                             </div>
-                                                            <div style="font-size: 9.5pt; font-weight: 500; color: #475569; margin-top: 0.8mm;">
-                                                                NIP. {{ $pengaturan->nip_kepala_dinas ?? '-' }}
+                                                            <div style="font-size: 9pt; font-weight: 500; color: #475569; margin-top: 0.6mm;">
+                                                                NIP. {{ $penandatanganNip }}
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -458,6 +511,13 @@
                     </div>
                 </div>
             </div>
+
+            @if(!empty($logoUrl))
+                {{-- Logo Sertifikat di Sisi Atas Kiri --}}
+                <div style="position: absolute; top: {{ $cardTopMm + 6 }}mm; left: 25mm; width: 52mm; text-align: left; z-index: 10;">
+                    <img src="{{ $logoUrl }}" style="max-height: 18mm; max-width: 52mm; object-fit: contain; display: block;" alt="Logo Sertifikat">
+                </div>
+            @endif
 
         </div>
 
